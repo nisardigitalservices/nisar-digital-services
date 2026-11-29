@@ -1,28 +1,26 @@
-NISAR DIGITAL SERVICES — MERGED WEBSITE UPDATE
+NISAR DIGITAL SERVICES - DATABASE PERSISTENCE UPDATE
 
-This package keeps the existing NISAR website file layout and QR images while including the updated partner registration, admin approval, wallet, and service access flow.
+WHAT THIS UPDATE DOES
+- Uses Neon PostgreSQL as the permanent application data store (not Render local JSON files).
+- Creates the nds_app_state table and four initial data records automatically at first start.
+- Stores partner applications/approved Partner IDs, password hashes, wallet balances, recharge requests, wallet history, service transactions and password reset requests in PostgreSQL.
+- Keeps the same Partner ID and password after redeploy/restart. Login tokens expire after 7 days for security; the account and credentials do not expire.
+- Only Admin endpoints can disable or re-enable an approved Partner ID.
+- Does not automatically submit applications to government portals.
 
-CATALOGUE
-- 2,497 services are present in backend/services.json (2,496 previous services plus UTI PAN Card Application).
-- UTI PAN official portal: https://www.pan.utiitsl.com/
+DEPLOY STEPS (Render)
+1. Download and extract this ZIP.
+2. Open the existing Render service: nisar-digital-services-api.
+3. Confirm Root Directory = backend, Build Command = npm install, Start Command = npm start.
+4. In Environment, keep the existing ADMIN_PIN and AUTH_SECRET values. Keep DATABASE_URL set to the Neon PRIMARY database connection string (not the read-only replica). Do not paste secrets into chat.
+5. Save changes and deploy the latest code from the GitHub repository after replacing the repository contents with this ZIP's contents. Do not upload the ZIP file itself as a single file.
+6. Wait for Deploy Succeeded. Open https://YOUR-RENDER-SERVICE.onrender.com/api/health . It should show ok:true and database:"connected".
+7. The first successful start creates the PostgreSQL table and empty application data automatically. No manual SQL query is required.
 
-WEBSITE FLOW
-- Public visitors see Retailer/Distributor registration and approved-partner login.
-- Retailer application fee: ₹100; Distributor application fee: ₹200. Payment is by the supplied QR; Admin manually verifies the UTR before approval.
-- Admin approval generates a Partner ID and one-time temporary password. Save and share it securely.
-- Only approved partners can view services and submit wallet recharge requests. Recharge ₹100–₹3,000 is credited only after Admin verifies the UTR.
-- Regular service charge: ₹50. FREE_INFORMATION service charge: ₹100. The charge is deducted before the portal link is shown.
-- Government forms are completed by the customer/partner on the linked portal; this system does not submit government applications automatically.
-
-GITHUB PAGES (FRONTEND)
-Upload/replace these files at the repository root: index.html, app.js, style.css, recharge.html, admin-recharge.html, paytm-qr.jpg, airtel-qr.jpg. Keep the backend folder in the repository if you want a single combined ZIP backup, but GitHub Pages does not run Node.js backend code.
-
-RENDER (BACKEND)
-Deploy the backend folder as the Render service Root Directory: backend. Build command: npm install. Start command: npm start. Set environment variables: ADMIN_PIN, AUTH_SECRET, DATA_DIR=/var/data. Attach a persistent disk mounted at /var/data. Use a long private ADMIN_PIN and a separate long random AUTH_SECRET. Never put either secret in GitHub frontend files or send it to partners.
-
-SECURITY / LIMITATIONS
-- Payment is not automatically verified; Admin must check the actual bank/UPI transaction.
-- Recharge submissions require an approved partner login and the mobile/role must match that partner.
-- JSON file storage is single-instance only. For high-volume production, use transactional database storage and additional security review.
-- Some service names use the general services.india.gov.in directory fallback where a specific official link is not configured. Check the destination before use.
-- JavaScript syntax and ZIP integrity were checked. Full live payment, Render, and end-to-end browser tests have not been performed.
+IMPORTANT
+- Use Neon PRIMARY connection string. Never use the read-only replica connection string.
+- Do not delete the Neon database or nds_app_state table; doing so deletes partner and wallet data.
+- Back up the Neon database regularly. A free database plan has provider quotas/limits and is not a guarantee of unlimited or permanent availability.
+- Do not add secrets to GitHub. The ZIP intentionally contains no .env file.
+- This ZIP starts with empty new partner, wallet, recharge and service-history data as requested. Existing accounts from any live server are not imported.
+- Partner login session token expires after 7 days; the Partner ID/account does not expire. The partner can log in again with the same credentials. Admin can disable/enable the account.

@@ -1,0 +1,24 @@
+NISAR DIGITAL SERVICES - DATABASE BACKEND UPDATE
+
+This version stores partner accounts, wallet/recharge data, service transaction history,
+and password-reset requests in Neon PostgreSQL (DATABASE_URL). It creates the
+nds_app_state table automatically at backend startup.
+
+IMPORTANT:
+1. In Render, keep Root Directory = backend.
+2. Build Command: npm install
+3. Start Command: npm start
+4. Keep DATABASE_URL, ADMIN_PIN, and AUTH_SECRET in Render Environment Variables.
+   Do not paste secrets into GitHub or this ZIP.
+5. Use the Neon PRIMARY read-write connection string, not a read-only replica.
+6. On first startup, each missing database key is imported from the matching legacy
+   JSON file in backend/. If a key already exists in Neon, it is NOT overwritten.
+7. This code does not automatically copy data from Render's old filesystem if that
+   data was stored outside the GitHub repository. Verify live partner/wallet records
+   before replacing any existing production backend.
+8. Free Render instances may sleep. Neon Free has usage/storage limits; make regular
+   database backups. No free tier can guarantee unlimited/permanent retention.
+
+Partner IDs do not expire. Login tokens are security sessions and expire after 7 days;
+partners can log in again with the same Partner ID and password. Only Admin disable
+or reject actions change account status.

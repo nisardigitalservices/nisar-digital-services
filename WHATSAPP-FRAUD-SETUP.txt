@@ -1,0 +1,64 @@
+NISAR DIGITAL SERVICES - FIVE REQUESTED FEATURES
+=================================================
+
+This update is additive. It does not intentionally change the service catalogue,
+wallet calculations, partner registration rules, commission calculations, or
+existing database schema.
+
+Added:
+1. WhatsApp notice after Admin approves a partner registration.
+2. WhatsApp notice after Admin approves a password reset. No password or OTP is sent.
+3. WhatsApp notice after Admin approves a recharge and wallet credit is committed.
+4. Admin endpoint to notify approved partners about a newly published/updated service.
+5. Fraud-awareness dialog after partner login, with close and continue controls.
+
+IMPORTANT WHATSAPP REQUIREMENTS
+-------------------------------
+WhatsApp sending is optional until Meta approves templates and Render is configured.
+Create four separate Utility templates in the CSC WhatsApp Business Account:
+
+A) nisar_registration_approved
+Body: Hello {{1}}. {{2}} Thank you, NISAR DIGITAL SERVICES.
+B) nisar_password_reset_approved
+Body: Hello {{1}}. {{2}} Thank you, NISAR DIGITAL SERVICES.
+C) nisar_recharge_approved
+Body: Hello {{1}}. {{2}} Thank you, NISAR DIGITAL SERVICES.
+D) nisar_service_update
+Body: Hello {{1}}. {{2}} Thank you, NISAR DIGITAL SERVICES.
+
+For each template, use English and provide sample values for both variables.
+Only set the matching WA_TEMPLATE_* variable in Render after that template is Active.
+The currently submitted static template nisar_partner_notification does not contain
+variables and therefore is not automatically compatible with this variable-based sender.
+
+Render Environment variables:
+WA_ACCESS_TOKEN
+WA_PHONE_NUMBER_ID
+WA_GRAPH_API_VERSION (optional; defaults to v23.0)
+WA_TEMPLATE_LANGUAGE (optional; defaults to en)
+WA_TEMPLATE_REGISTRATION
+WA_TEMPLATE_PASSWORD_RESET
+WA_TEMPLATE_RECHARGE
+WA_TEMPLATE_SERVICE_UPDATE
+
+Keep WA_ACCESS_TOKEN private. Never put it in GitHub or send it in chat.
+Recipients must have opted in to receive WhatsApp messages. Meta charges may apply.
+
+Service update notification:
+After the Admin has added/updated a service using the existing catalogue publishing
+process, call POST /api/admin/notifications/service-update with x-admin-pin header
+and JSON body {"title":"Service Update","details":"The service details..."}.
+This endpoint only sends a notification; it does not edit services.json or add an
+Admin UI control. It targets approved partner mobile numbers only.
+
+DATABASE / DEPLOYMENT SAFETY
+----------------------------
+This ZIP's original backend initializes nds_app_state and inserts default state keys
+only when absent. It does not intentionally overwrite existing nds_app_state rows.
+However, if pointed at a different or empty Neon database, it may create an empty
+application state. Verify the existing Render DATABASE_URL is the same production
+database before deploying. Back up the current database first. Do not change
+DATABASE_URL or delete any existing tables/data.
+
+Fraud popup is shown after a successful partner login. The dialog is informational;
+it does not claim government affiliation or guarantee service outcomes.

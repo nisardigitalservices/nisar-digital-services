@@ -36,4 +36,13 @@
 <label>Paid using QR<select name="bank" id="partnerBank" required><option value="">Select payment QR</option><option value="Andhra Pradesh Grameena Bank QR">Andhra Pradesh Grameena Bank QR</option><option value="Airtel Payments Bank QR">Airtel Payments Bank QR</option></select></label>
 <div class="qr-row" id="partnerQrBox" hidden><img id="partnerQrImage" src="" alt="Selected payment QR" style="width:190px;max-width:80%"><p id="partnerQrCaption"></p></div>
 <label>UPI UTR / Transaction Reference<input name="utr" required maxlength="80" placeholder="Enter UPI transaction reference"></label>
-<button class="primary" type="submit">Submit Registration for Admin Approval</button><p id="partnerRegisterMessage" aria-live="polite"></p></form></dialog><script src="app.js"></script></body></html>
+<button class="primary" type="submit">Submit Registration for Admin Approval</button><p id="partnerRegisterMessage" aria-live="polite"></p></form></dialog><dialog id="fraudAwarenessDialog" class="fraud-dialog" aria-labelledby="fraudTitle">
+<button class="fraud-close" id="fraudClose" type="button" aria-label="Close">×</button>
+<div class="fraud-art" role="img" aria-label="Fraud awareness warning">⚠️<span>STAY ALERT</span></div>
+<span class="eyebrow">IMPORTANT SECURITY NOTICE</span>
+<h2 id="fraudTitle">Beware of Online Fraud & Scams</h2>
+<p>Protect your NISAR DIGITAL SERVICES account. Never share your password, OTP, UPI PIN, bank details or screen-sharing access with anyone.</p>
+<ul><li>Use only trusted and verified payment channels.</li><li>Do not pay unknown persons promising guaranteed government approvals.</li><li>Contact official support if you notice suspicious activity.</li></ul>
+<button class="primary" id="fraudContinue" type="button">I Understand — Continue</button>
+</dialog>
+<script src="app.js"></script></body></html>

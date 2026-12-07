@@ -64,3 +64,15 @@ dialog{max-width:min(94vw,680px);max-height:88vh;overflow:auto}
 .fraud-art span{font-size:1.05rem;letter-spacing:2px}
 .fraud-close{position:absolute;right:14px;top:10px;border:0;background:transparent;font-size:2rem;cursor:pointer;color:#333}
 .fraud-dialog .primary{width:100%;margin-top:10px}
+
+/* Partner registration OTP flow — scoped to partner dialog */
+#partnerRegisterDialog{border:0;border-radius:22px;padding:28px;max-width:620px;width:calc(100% - 28px);box-shadow:0 24px 80px #0b1d3a33;background:linear-gradient(145deg,#fff,#f4f8ff)}
+#partnerRegisterDialog h2{color:#123a68;font-size:clamp(24px,4vw,32px)}
+#partnerRegisterDialog form{display:grid;gap:12px}
+#partnerRegisterDialog label{display:grid;gap:6px;font-weight:650;color:#233b59}
+#partnerRegisterDialog input,#partnerRegisterDialog select{width:100%;padding:13px;border:1px solid #c8d5e5;border-radius:11px;background:#fff;font:inherit}
+#partnerRegisterDialog .otp-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end;background:#eaf2fc;padding:14px;border-radius:14px}
+#partnerRegisterDialog .otp-row button{padding:12px;border:0;border-radius:10px;background:#174f91;color:#fff;font-weight:700}
+#partnerRegisterDialog .otp-row span{grid-column:1/-1;font-size:13px;color:#174f91}
+#partnerRegisterDialog button:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:520px){#partnerRegisterDialog{padding:20px}#partnerRegisterDialog .otp-row{grid-template-columns:1fr}}

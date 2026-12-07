@@ -40,7 +40,26 @@ function downloadApprovedPartnerCertificate(p){
 }
 $('downloadDistributorCertificate')?.addEventListener('click',()=>{if(['Retailer','Distributor'].includes(partner?.role)&&partner?.partnerId)downloadApprovedPartnerCertificate(partner);});
 let partnerEmailToken='';
-$('sendPartnerOtp')?.addEventListener('click',async()=>{const email=$('partnerRegisterForm').elements.email.value.trim();try{const d=await request('/api/email-otp/send',{method:'POST',body:JSON.stringify({email,purpose:'registration'})});partnerEmailToken='';$('partnerOtpStatus').textContent=d.message;}catch(e){$('partnerOtpStatus').textContent=e.message;}});
+$('sendPartnerOtp')?.addEventListener('click',async()=>{
+  const email=$('partnerRegisterForm')?.elements.email.value.trim()||'';
+  const button=$('sendPartnerOtp'),status=$('partnerOtpStatus');
+  if(!email){if(status)status.textContent='Please enter your email address first.';window.alert('Please enter your email address first.');return;}
+  if(button?.disabled)return;
+  if(button)button.disabled=true;
+  if(status)status.textContent='Sending OTP…';
+  try{
+    const d=await request('/api/email-otp/send',{method:'POST',body:JSON.stringify({email,purpose:'registration'})});
+    partnerEmailToken='';
+    if($('partnerContinue'))$('partnerContinue').disabled=true;
+    if(status)status.textContent=d.message||'OTP sent. Please check your inbox and spam folder.';
+    window.alert(d.message||'OTP sent. Please check your inbox and spam folder.');
+  }catch(e){
+    if(status)status.textContent=e.message;
+    window.alert(e.message);
+  }finally{
+    if(button)button.disabled=false;
+  }
+});
 $('verifyPartnerOtp')?.addEventListener('click',async()=>{const email=$('partnerRegisterForm').elements.email.value.trim(),otp=$('partnerOtp').value.trim();try{const d=await request('/api/email-otp/verify',{method:'POST',body:JSON.stringify({email,purpose:'registration',otp})});partnerEmailToken=d.verificationToken;$('partnerContinue').disabled=false;$('partnerOtpStatus').textContent='Email verified successfully.';}catch(e){partnerEmailToken='';$('partnerContinue').disabled=true;$('partnerOtpStatus').textContent=e.message;}});
 $('partnerRegisterForm')?.addEventListener('submit',async e=>{e.preventDefault();if(!partnerEmailToken){setMsg('partnerRegisterMessage','Please verify your email OTP first.');return;}const data=Object.fromEntries(new FormData(e.currentTarget));data.verificationToken=partnerEmailToken;try{const d=await request('/api/partner-registrations',{method:'POST',body:JSON.stringify(data)});sessionStorage.setItem('nds_partner_payment',JSON.stringify({reference:d.reference,role:d.role,fee:d.fee,name:data.name}));location.href='partner-payment.html';}catch(err){setMsg('partnerRegisterMessage',err.message);}});
 $('closePartnerWelcome')?.addEventListener('click',closePartnerWelcome);$('continuePartnerWelcome')?.addEventListener('click',closePartnerWelcome);$('partnerWelcomeDialog')?.addEventListener('click',e=>{if(e.target===$('partnerWelcomeDialog'))closePartnerWelcome();});

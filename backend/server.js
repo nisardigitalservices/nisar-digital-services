@@ -136,16 +136,36 @@ app.post('/api/partner/password-reset/email-request',async(q,s)=>{
 app.get('/api/admin/password-resets',admin,async(q,s)=>s.json({requests:(await getResets()).filter(x=>x.status==='Pending').map(({newPasswordHash,newPasswordSalt,newPasswordEncrypted,...x})=>x)}));
 app.post('/api/admin/password-resets/:requestId/:action',admin,async(q,s)=>{let outcome='',credential=null;let result=await updateState('resets',a=>{let x=a.find(v=>v.requestId===q.params.requestId);if(!x){outcome='missing';return a}if(x.status!=='Pending'){outcome='processed';return a}if(!['approve','reject'].includes(q.params.action)){outcome='invalid';return a}outcome=q.params.action;if(outcome==='approve'){credential={partnerId:x.partnerId,mobile:x.mobile,newPasswordSalt:x.newPasswordSalt,newPasswordHash:x.newPasswordHash,newPassword:x.newPasswordEncrypted?decryptSecret(x.newPasswordEncrypted):null};x.status='Approved';x.approvedAt=new Date().toISOString()}else{x.status='Rejected';x.rejectedAt=new Date().toISOString()}delete x.newPasswordSalt;delete x.newPasswordHash;delete x.newPasswordEncrypted;return a});if(outcome==='missing')return s.status(404).json({message:'Password reset request not found.'});if(outcome==='processed')return s.status(409).json({message:'Request already processed.'});if(outcome==='invalid')return s.status(404).end();if(outcome==='approve'){await updateState('partners',a=>{let p=a.find(v=>v.partnerId===credential.partnerId&&v.mobile===credential.mobile&&v.status==='Approved');if(p){p.passwordSalt=credential.newPasswordSalt;p.passwordHash=credential.newPasswordHash}return a});const resetPartner=(await getPartners()).find(p=>p.partnerId===credential.partnerId);let emailSent=false;try{if(!credential.newPassword)throw new Error('Legacy reset request has no recoverable password value');await sendEmail(resetPartner?.email,'NISAR DIGITAL SERVICES — Password Reset Approved',`Your password reset request is approved. Your new password is: ${credential.newPassword}\nPlease log in securely and keep it private.`);emailSent=true}catch(e){console.error('Password reset email failed:',e.message)}const wa=await sendWhatsAppTemplate(credential.mobile,'PASSWORD RESET APPROVED',`Your password reset request for Partner ID ${credential.partnerId} has been approved. You can now log in using the new password you submitted. If you did not request this, contact portal support immediately.`);return s.json({message:emailSent?'Password reset approved. Confirmation emailed to applicant.':'Password reset approved, but email notification failed. Check Gmail SMTP settings.'})}s.json({message:'Password reset request rejected.'})});
 app.post('/api/email-otp/send',async(q,s)=>{
- const email=String(q.body?.email||'').trim().toLowerCase(),purpose=String(q.body?.purpose||'');
- if(!/^\S+@\S+\.\S+$/.test(email)||!['registration','reset'].includes(purpose))return s.status(400).json({message:'Enter a valid email address and request type.'});
- if(purpose==='reset'&&!(await getPartners()).some(p=>String(p.email||'').toLowerCase()===email&&p.status==='Approved'))return s.status(200).json({message:'If an approved account uses this email, an OTP will be sent.'});
- const now=Date.now(),existing=(await getState('emailOtps')).find(x=>x.email===email&&x.purpose===purpose&&now- new Date(x.createdAt).getTime()<60000);
- if(existing)return s.status(429).json({message:'Please wait one minute before requesting another OTP.'});
- const code=String(crypto.randomInt(0,1000000)).padStart(6,'0'),salt=crypto.randomBytes(16).toString('hex');
- await updateState('emailOtps',a=>{a=a.filter(x=>!(x.email===email&&x.purpose===purpose));a.push({email,purpose,salt,codeHash:emailHash(code,salt),attempts:0,createdAt:new Date().toISOString(),expiresAt:new Date(Date.now()+10*60000).toISOString()});return a});
- try{await sendEmail(email,'NISAR DIGITAL SERVICES — Email OTP',`Your verification OTP is ${code}. It expires in 10 minutes. Do not share this OTP with anyone.`);s.json({message:'OTP sent to your email address. Please check your inbox and spam folder.'});}
- catch(e){console.error('OTP email failed:',e.message);s.status(503).json({message:'Email could not be sent. Admin must configure Gmail SMTP on Render.'});}
-});
+  const email=String(q.body?.email||'').trim().toLowerCase(),purpose=String(q.body?.purpose||'');
+  if(!/^\\S+@\\S+\\.\\S+$/.test(email)||!['registration','reset'].includes(purpose))return s.status(400).json({message:'Enter a valid email address and request type.'});
+  if(purpose==='reset'&&!(await getPartners()).some(p=>String(p.email||'').toLowerCase()===email&&p.status==='Approved'))return s.status(200).json({message:'If an approved account uses this email, an OTP will be sent.'});
+
+  const now=Date.now();
+  const existing=(await getState('emailOtps')).find(x=>{
+    if(x.email!==email||x.purpose!==purpose)return false;
+    const created=Date.parse(x.createdAt||'');
+    const age=now-created;
+    return Number.isFinite(created)&&age>=0&&age<60000;
+  });
+  if(existing)return s.status(429).json({message:'Please wait one minute before requesting another OTP.'});
+
+  const code=String(crypto.randomInt(0,1000000)).padStart(6,'0'),salt=crypto.randomBytes(16).toString('hex');
+  const otpRecord={email,purpose,salt,codeHash:emailHash(code,salt),attempts:0,createdAt:new Date().toISOString(),expiresAt:new Date(Date.now()+10*60000).toISOString()};
+  try{
+    // Reserve the OTP before sending to prevent simultaneous duplicate requests.
+    await updateState('emailOtps',a=>{
+      a=a.filter(x=>!(x.email===email&&x.purpose===purpose));
+      a.push(otpRecord);
+      return a;
+    });
+    await sendEmail(email,'NISAR DIGITAL SERVICES — Email OTP',`Your verification OTP is ${code}. It expires in 10 minutes. Do not share this OTP with anyone.`);
+    s.json({message:'OTP sent to your email address. Please check your inbox and spam folder.'});
+  }catch(e){
+    console.error('OTP email failed:',e.message);
+    await updateState('emailOtps',a=>a.filter(x=>!(x.email===email&&x.purpose===purpose)));
+    s.status(503).json({message:'Email could not be sent. Please check Gmail SMTP settings on Render and try again.'});
+  }
+ });
 app.post('/api/email-otp/verify',async(q,s)=>{
  const email=String(q.body?.email||'').trim().toLowerCase(),purpose=String(q.body?.purpose||''),code=String(q.body?.otp||'').trim();let result='invalid',verificationToken='';
  await updateState('emailOtps',a=>{const x=a.find(v=>v.email===email&&v.purpose===purpose);if(!x)return a;if(new Date(x.expiresAt).getTime()<Date.now()){result='expired';return a}if(x.attempts>=5){result='locked';return a}if(x.codeHash!==emailHash(code,x.salt)){x.attempts++;result='invalid';return a}verificationToken=crypto.randomBytes(24).toString('hex');x.verifiedToken=verificationToken;x.verifiedAt=new Date().toISOString();result='ok';return a});

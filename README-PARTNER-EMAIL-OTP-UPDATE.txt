@@ -30,3 +30,7 @@ Enable 2-Step Verification on the Gmail account, create a Google App Password, a
 
 TESTING STATUS:
 JavaScript syntax checks are included in the preparation process. Live Gmail delivery, database migrations, QR settlement, and Render deployment cannot be verified from this offline ZIP preparation; test these after configuring the private Render variables.
+
+
+CURRENT GMAIL SENDER (December 2026): syednisar2131@gmail.com
+Set SMTP_USER=syednisar2131@gmail.com and SMTP_FROM=NISAR DIGITAL SERVICES <syednisar2131@gmail.com> in Render Environment. SMTP_PASS must be a Google App Password generated from this same Gmail account. Do not put the App Password in this ZIP or commit it to GitHub.

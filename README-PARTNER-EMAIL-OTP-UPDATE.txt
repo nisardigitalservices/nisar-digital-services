@@ -20,7 +20,7 @@ SMTP_PASS=Google App Password (16 characters; never use your normal Gmail passwo
 SMTP_FROM=NISAR DIGITAL SERVICES <your Gmail address>
 
 Keep existing DATABASE_URL, ADMIN_PIN, AUTH_SECRET and DATA_DIR settings unchanged.
-Backend dependency nodemailer is added to backend/package.json. Deploy backend with backend as its configured root directory (or preserve your existing Render root-directory setup).
+Backend dependency nodemailer is included in backend/package.json. The backend sends email through Gmail SMTP when SMTP_* variables are configured; Brevo is an optional fallback. Deploy backend with backend as its configured root directory (or preserve your existing Render root-directory setup).
 
 IMPORTANT PAYMENT NOTE:
 The QR/UTR flow records a payment claim and sends it to Admin for manual verification. A UTR entry does not independently verify bank settlement. Admin must check the payment in the receiving account before approval.
@@ -29,7 +29,7 @@ GMAIL SETUP:
 Enable 2-Step Verification on the Gmail account, create a Google App Password, and set it as SMTP_PASS in Render Environment settings. Do not share the App Password or OTP in chat.
 
 TESTING STATUS:
-JavaScript syntax checks are included in the preparation process. Live Gmail delivery, database migrations, QR settlement, and Render deployment cannot be verified from this offline ZIP preparation; test these after configuring the private Render variables.
+Code-level syntax and package checks must be run before deployment. Live Gmail delivery, Meta template approval/delivery, payment settlement, Neon connectivity, and Render deployment require your private account credentials and cannot be truthfully certified from an offline ZIP. The UTR flow is a manual payment claim, not automatic bank verification.
 
 
 CURRENT GMAIL SENDER (December 2026): syednisar2131@gmail.com

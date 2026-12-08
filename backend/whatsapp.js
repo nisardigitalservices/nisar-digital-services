@@ -1,110 +1,35 @@
 /**
- * NISAR DIGITAL SERVICES - WhatsApp Cloud API helper
- *
- * Place this file in: backend/whatsapp.js
- *
- * Required backend environment variables (configure privately in Render):
- *   WHATSAPP_ACCESS_TOKEN
- *   WHATSAPP_PHONE_NUMBER_ID
- *
- * Optional:
- *   WHATSAPP_GRAPH_API_VERSION (defaults to v23.0)
- *
- * This helper sends approved WhatsApp message templates only.
- * Never pass passwords, OTPs, access tokens, or other secrets as template values.
+ * NISAR DIGITAL SERVICES — resilient WhatsApp Cloud API notifications.
+ * Configure credentials and approved template names privately in Render.
+ * Templates must accept two body parameters: {{1}} title and {{2}} details.
  */
-
-const GRAPH_API_VERSION =
-  process.env.WHATSAPP_GRAPH_API_VERSION || "v23.0";
-
-function getConfig() {
-  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN;
-  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
-
-  if (!accessToken || !phoneNumberId) {
-    throw new Error(
-      "WhatsApp is not configured: set WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID."
-    );
-  }
-
-  return { accessToken, phoneNumberId };
+const GRAPH_API_VERSION=process.env.WHATSAPP_GRAPH_API_VERSION||process.env.WA_GRAPH_API_VERSION||'v23.0';
+function config(){
+ return {token:process.env.WHATSAPP_ACCESS_TOKEN||process.env.WA_ACCESS_TOKEN,phoneId:process.env.WHATSAPP_PHONE_NUMBER_ID||process.env.WA_PHONE_NUMBER_ID,language:process.env.WHATSAPP_TEMPLATE_LANGUAGE||process.env.WA_TEMPLATE_LANGUAGE||'en'};
 }
-
-/**
- * Send an approved WhatsApp template.
- *
- * @param {Object} options
- * @param {string} options.to Recipient phone number in international format,
- *   digits only (for example, India: 91XXXXXXXXXX).
- * @param {string} options.templateName Exact approved Meta template name.
- * @param {string} [options.languageCode="en"] Approved template language code.
- * @param {string[]} [options.bodyParameters=[]] Text values for {{1}}, {{2}}, etc.
- * @returns {Promise<Object>} Meta API response.
- */
-async function sendWhatsAppTemplate({
-  to,
-  templateName,
-  languageCode = "en",
-  bodyParameters = [],
-}) {
-  if (!to || !/^[1-9]\d{7,14}$/.test(String(to))) {
-    throw new Error("Recipient number must be in international format, digits only.");
-  }
-
-  if (!templateName || typeof templateName !== "string") {
-    throw new Error("A valid approved WhatsApp templateName is required.");
-  }
-
-  if (!Array.isArray(bodyParameters)) {
-    throw new Error("bodyParameters must be an array of strings.");
-  }
-
-  const { accessToken, phoneNumberId } = getConfig();
-
-  const components = bodyParameters.length
-    ? [
-        {
-          type: "body",
-          parameters: bodyParameters.map((value) => ({
-            type: "text",
-            text: String(value),
-          })),
-        },
-      ]
-    : [];
-
-  const response = await fetch(
-    `https://graph.facebook.com/${GRAPH_API_VERSION}/${phoneNumberId}/messages`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        recipient_type: "individual",
-        to: String(to),
-        type: "template",
-        template: {
-          name: templateName,
-          language: { code: languageCode },
-          ...(components.length ? { components } : {}),
-        },
-      }),
-    }
-  );
-
-  const result = await response.json().catch(() => ({}));
-
-  if (!response.ok) {
-    const detail = result?.error?.message || `WhatsApp API error (${response.status})`;
-    throw new Error(detail);
-  }
-
-  return result;
+function templateFor(event){
+ const e=String(event||'').toUpperCase();
+ if(e.includes('REGISTRATION'))return process.env.WA_TEMPLATE_REGISTRATION||process.env.WHATSAPP_TEMPLATE_REGISTRATION||'nisar_registration_approved';
+ if(e.includes('PASSWORD'))return process.env.WA_TEMPLATE_PASSWORD_RESET||process.env.WHATSAPP_TEMPLATE_PASSWORD_RESET||'nisar_password_reset_approved';
+ if(e.includes('RECHARGE'))return process.env.WA_TEMPLATE_RECHARGE||process.env.WHATSAPP_TEMPLATE_RECHARGE||'nisar_recharge_approved';
+ return process.env.WA_TEMPLATE_SERVICE_UPDATE||process.env.WHATSAPP_TEMPLATE_SERVICE_UPDATE||'nisar_service_update';
 }
-
-module.exports = {
-  sendWhatsAppTemplate,
-};
+function normalizeNumber(value){let n=String(value||'').replace(/\D/g,'');if(n.length===10)n='91'+n;return /^[1-9]\d{7,14}$/.test(n)?n:'';}
+async function sendTemplate(to,templateName,languageCode,bodyParameters){
+ const c=config();if(!c.token||!c.phoneId)throw new Error('WhatsApp is not configured: set WA_ACCESS_TOKEN and WA_PHONE_NUMBER_ID in Render.');
+ const number=normalizeNumber(to);if(!number)throw new Error('Recipient mobile number is invalid.');
+ if(!templateName)throw new Error('Approved WhatsApp template name is missing.');
+ const response=await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/${c.phoneId}/messages`,{method:'POST',headers:{Authorization:`Bearer ${c.token}`,'Content-Type':'application/json'},body:JSON.stringify({messaging_product:'whatsapp',recipient_type:'individual',to:number,type:'template',template:{name:templateName,language:{code:languageCode||c.language},components:[{type:'body',parameters:(bodyParameters||[]).map(value=>({type:'text',text:String(value).slice(0,1024)}))}]}}),signal:AbortSignal.timeout(20000)});
+ const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result?.error?.message||`WhatsApp API error (${response.status})`);return result;
+}
+async function notifyPartner(to,eventTitle,details){
+ try{const result=await sendTemplate(to,templateFor(eventTitle),'', [String(eventTitle||'NISAR DIGITAL SERVICES'),String(details||'')]);return {sent:true,result};}
+ catch(error){console.warn('WhatsApp notification not sent:',error.message);return {sent:false,reason:error.message};}
+}
+async function notifyApprovedPartners(partners,eventTitle,details){
+ const approved=(Array.isArray(partners)?partners:[]).filter(p=>p&&p.status==='Approved'&&p.mobile);
+ let sent=0;const failures=[];
+ for(const partner of approved){const result=await notifyPartner(partner.mobile,eventTitle,details);if(result.sent)sent++;else failures.push({partnerId:partner.partnerId||'',reason:result.reason});}
+ return {sent,attempted:approved.length,failed:failures.length,failures};
+}
+module.exports={notifyPartner,notifyApprovedPartners,sendWhatsAppTemplate:sendTemplate};

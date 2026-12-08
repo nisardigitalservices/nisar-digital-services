@@ -60,14 +60,25 @@ function officialUrl(service){const n=String(typeof service==='string'?service:s
 function feeFor(service){return ['official-directory','official-information'].includes(String(service.linkType||''))?0:30}
 function commissionFor(role,charge){const r=String(role||'').trim().toLowerCase();return Number(charge)>0?(r==='retailer'?3:r==='distributor'?5:0):0}
 function commissionBalanceFor(d,m){return Number((d.commissionBalances||{})[String(m)]||0)}
-function mailer(){
- if(!process.env.SMTP_USER||!process.env.SMTP_PASS) throw new Error('Gmail SMTP is not configured on Render (SMTP_USER / SMTP_PASS).');
- return nodemailer.createTransport({host:process.env.SMTP_HOST||'smtp.gmail.com',port:Number(process.env.SMTP_PORT||465),secure:String(process.env.SMTP_SECURE||'true')==='true',auth:{user:process.env.SMTP_USER,pass:process.env.SMTP_PASS}});
-}
 async function sendEmail(to,subject,textBody){
  if(!to) throw new Error('Applicant email address is missing.');
- const transport=mailer();
- return transport.sendMail({from:process.env.SMTP_FROM||process.env.SMTP_USER,to,subject,text:textBody});
+ const apiKey=process.env.BREVO_API_KEY;
+ const senderEmail=process.env.BREVO_SENDER_EMAIL;
+ if(!apiKey||!senderEmail) throw new Error('Brevo API is not configured. Set BREVO_API_KEY and BREVO_SENDER_EMAIL on Render.');
+ const response=await fetch('https://api.brevo.com/v3/smtp/email',{
+  method:'POST',
+  headers:{'accept':'application/json','api-key':apiKey,'content-type':'application/json'},
+  body:JSON.stringify({
+   sender:{name:process.env.BREVO_SENDER_NAME||'NISAR DIGITAL SERVICES',email:senderEmail},
+   to:[{email:to}],
+   subject,
+   textContent:textBody
+  }),
+  signal:AbortSignal.timeout(20000)
+ });
+ const responseText=await response.text();
+ if(!response.ok) throw new Error('Brevo API request failed ('+response.status+'): '+responseText.slice(0,500));
+ try{return JSON.parse(responseText)}catch{return {accepted:true}}
 }
 const emailHash=(code,salt)=>crypto.createHash('sha256').update(String(salt)+':'+String(code)).digest('hex');
 function encryptSecret(value){const key=crypto.createHash('sha256').update(String(process.env.AUTH_SECRET||'')).digest();const iv=crypto.randomBytes(12),c=crypto.createCipheriv('aes-256-gcm',key,iv);const body=Buffer.concat([c.update(String(value),'utf8'),c.final()]);return [iv.toString('hex'),c.getAuthTag().toString('hex'),body.toString('hex')].join(':')}
@@ -163,7 +174,7 @@ app.post('/api/email-otp/send',async(q,s)=>{
   }catch(e){
     console.error('OTP email failed:',e.message);
     await updateState('emailOtps',a=>a.filter(x=>!(x.email===email&&x.purpose===purpose)));
-    s.status(503).json({message:'Email could not be sent. Please check Gmail SMTP settings on Render and try again.'});
+    s.status(503).json({message:'Email could not be sent. Please check Brevo API settings on Render and try again.'});
   }
  });
 app.post('/api/email-otp/verify',async(q,s)=>{

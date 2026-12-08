@@ -165,3 +165,41 @@ main{padding:30px clamp(24px,4vw,72px) 48px}
 @media(min-width:1200px){#partnerGate,#servicesPanel{max-width:1680px;margin-left:auto;margin-right:auto}.login-form{grid-template-columns:repeat(2,minmax(0,1fr))}.services{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:900px){.services{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){main{padding:16px}.partner-actions{display:grid;grid-template-columns:1fr}.partner-actions .primary{width:100%;min-width:0}.login-form{grid-template-columns:1fr;padding:20px 16px}.login-form h3,.login-form>button.primary,.login-form>#loginMessage{grid-column:1}.services{grid-template-columns:1fr}#partnerGate{padding:22px 16px}.partner-welcome-dialog{padding:34px 20px}.welcome-pills{gap:7px}}
+
+
+/* Main post-login Services Dashboard refresh — presentation only */
+:root{--nds-navy:#12345a;--nds-blue:#0877c9;--nds-teal:#079b9a;--nds-ink:#18324b;--nds-muted:#65788d;--nds-line:#dce7f1}
+body{background:#f2f6fb;color:#18324b}
+.top{background:#fff;border-bottom:1px solid #e3ebf3;box-shadow:0 3px 18px rgba(18,52,90,.06)}
+.brand .logo{background:linear-gradient(135deg,#0877c9,#079b9a);box-shadow:0 5px 14px rgba(8,119,201,.2)}
+.services-dashboard{max-width:1440px;margin:22px auto 36px;padding:0;border:0;background:transparent;box-shadow:none}
+.services-dashboard>.heading{padding:22px 26px;margin:0 0 16px;border:1px solid #dce7f1;border-radius:18px;background:linear-gradient(110deg,#fff,#eef8ff);box-shadow:0 8px 24px rgba(18,52,90,.06)}
+.services-dashboard>.heading h2{margin:4px 0 8px;color:#12345a;font-size:clamp(23px,2.5vw,32px)}
+.services-dashboard>.heading p{color:#60758a}
+.services-dashboard>.heading .primary{margin:8px 8px 0 0}
+.services-dashboard>.panel{padding:22px;margin:16px 0;border:1px solid #dce7f1;border-radius:18px;background:#fff;box-shadow:0 8px 24px rgba(18,52,90,.055)}
+.services-dashboard .selectors{display:grid;grid-template-columns:minmax(190px,.7fr) minmax(260px,1.3fr);gap:14px;align-items:end}
+.services-dashboard .selectors label{font-size:13px;font-weight:700;color:#425a72}
+.services-dashboard input,.services-dashboard select{border:1px solid #cbd9e7;border-radius:10px;background:#fbfdff;min-height:44px}
+.services-dashboard .filters{display:flex;gap:9px;overflow-x:auto;padding:14px 0 10px;scrollbar-width:thin}
+.services-dashboard .filter{flex:0 0 auto;border:1px solid #d6e4f0;border-radius:999px;padding:9px 15px;background:#f5f9fd;color:#31506d;font-weight:700}
+.services-dashboard .filter.active{background:#0877c9;border-color:#0877c9;color:#fff}
+.services-dashboard .count{margin:8px 0 14px;color:#60758a;font-size:13px;font-weight:700}
+.services-dashboard .services{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.services-dashboard .service{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;align-items:center;min-height:86px;padding:13px;border:1px solid #e0e9f2;border-radius:14px;background:#fff;box-shadow:0 3px 12px rgba(18,52,90,.035);transition:transform .15s,border-color .15s,box-shadow .15s}
+.services-dashboard .service:hover{transform:translateY(-2px);border-color:#9dc9e8;box-shadow:0 8px 20px rgba(8,119,201,.09)}
+.services-dashboard .service>span{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#eaf5fc;font-size:22px}
+.services-dashboard .service b{display:block;color:#193c5e;font-size:14px;line-height:1.35}
+.services-dashboard .service small{display:block;margin-top:4px;color:#718398;font-size:11px}
+.services-dashboard .service .apply{grid-column:1/-1;width:100%;margin-top:2px;padding:9px 12px;border-radius:9px;background:#0877c9}
+.services-dashboard .wallet-panel{margin:16px 0 0;padding:20px;border:1px solid #dce7f1;border-radius:18px;background:#fff;box-shadow:0 8px 24px rgba(18,52,90,.055)}
+.services-dashboard .wallet-top{gap:14px;align-items:center}
+.services-dashboard .wallet-top h2{font-size:21px;color:#12345a;margin:4px 0}
+.services-dashboard .wallet-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.services-dashboard .wallet-card{padding:16px;border:1px solid #dce7f1;border-radius:13px;background:linear-gradient(135deg,#f5faff,#f1fbfa)}
+.services-dashboard .wallet-card strong{font-size:26px;color:#0877a5}
+.services-dashboard .wallet-history-head{margin-top:16px}
+.services-dashboard .wallet-table-wrap{overflow-x:auto}
+.services-dashboard .wallet-table{min-width:620px}
+.services-dashboard .wallet-note{color:#718398;font-size:12px}
+@media(max-width:650px){main{padding:14px 12px 30px}.services-dashboard>.heading,.services-dashboard>.panel,.services-dashboard .wallet-panel{padding:15px}.services-dashboard .selectors{grid-template-columns:1fr}.services-dashboard .services{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.services-dashboard .service{grid-template-columns:34px minmax(0,1fr);gap:8px;padding:10px;min-height:80px}.services-dashboard .service>span{width:34px;height:34px;font-size:18px}.services-dashboard .service b{font-size:12px}.services-dashboard .wallet-cards{grid-template-columns:1fr}.services-dashboard .wallet-top{align-items:flex-start;flex-direction:column}.services-dashboard .wallet-top button{width:100%}}

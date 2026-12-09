@@ -70,24 +70,33 @@ body{background:#eef3f8;color:var(--portal-ink)}
 </aside>
 <div class="dashboard-main">
 <div class="dashboard-mobile-title"><span class="sidebar-logo">N</span><b>Partner Workspace</b><span class="dashboard-secure">● Secure</span></div>
-<div class="heading"><div><span class="eyebrow">SERVICE APPLICATION</span><h2 id="browseTitle">Find a service to apply</h2><p id="partnerWelcome"></p><button class="primary" id="downloadDistributorCertificate" type="button" hidden>Download Partner ID Certificate</button><a class="primary" href="recharge.html">Wallet Recharge</a></div></div>
-<section class="service-browser" id="serviceDirectory">
-  <div class="service-browser-title"><div><span class="eyebrow">ALL INDIA SERVICE DIRECTORY</span><h2>Explore Government & Digital Services</h2><p>Search by service name, choose a category or select your State / Union Territory.</p></div><span class="service-total">2,509 SERVICES</span></div>
-  <div class="panel service-list-panel"><div class="selectors"><label>State / Union Territory<select id="state"></select></label><label>Search service<input id="search" placeholder="Search Aadhaar, PAN, Ration Card, Driving Licence..."></label></div><div class="filters" id="filters"></div><div class="count" id="count">Services load after partner login.</div><div class="services" id="services"></div></div>
-</section>
+<div class="heading"><div><span class="eyebrow">SERVICE APPLICATION</span><h2 id="browseTitle">Find a service to apply</h2><p id="partnerWelcome"></p><button class="primary" id="downloadDistributorCertificate" type="button" hidden>Download Partner ID Certificate</button><button class="primary" type="button" id="openRechargeModal">Wallet Recharge</button><button class="primary" type="button" id="workspaceRefreshWallet">Refresh Balance</button><button class="primary" type="button" id="openTransactionHistory">Transaction History</button></div></div>
 <div class="wallet-panel" id="walletPanel" aria-live="polite">
-  <div class="wallet-top"><div><span class="eyebrow">ACCOUNT SUMMARY</span><h2>Wallet & Commission</h2><p class="wallet-help">Your valid wallet credit and earned commission are shown separately.</p></div><div class="wallet-actions"><a class="primary" href="recharge.html">Wallet Recharge</a><button class="primary" id="refreshWallet" type="button">Refresh Balance & History</button></div></div>
+  <div class="wallet-top"><div><span class="eyebrow">ACCOUNT SUMMARY</span><h2>Wallet & Commission</h2><p class="wallet-help">Your valid wallet credit and earned commission are shown separately.</p></div><div class="wallet-actions"><button class="primary" id="refreshWallet" type="button">Refresh Balance & History</button></div></div>
   <div class="wallet-cards"><div class="wallet-card"><small>Available / Valid Wallet Balance</small><strong id="validBalance">₹—</strong><small class="wallet-meta">Last valid recharge: <b id="lastRechargeDate">—</b></small></div><div class="wallet-card"><small>Commission Balance</small><strong id="commissionBalance">₹—</strong><small class="wallet-meta">Commission is separate from spendable wallet credit</small></div></div>
   <div class="wallet-history-head"><h3>Wallet Transaction History</h3><span id="walletUpdated">Login to view your transactions</span></div>
   <div class="wallet-table-wrap"><table class="wallet-table"><thead><tr><th>Date & Time</th><th>Transaction</th><th>Details</th><th>Amount</th><th>Status</th></tr></thead><tbody id="walletHistory"><tr><td colspan="5">Wallet history will appear after login.</td></tr></tbody></table></div>
   <p class="wallet-note">Every recharge credit, service charge deduction and commission entry is recorded here. Commission is not added to the valid wallet balance.</p>
 </div>
+<section class="service-browser" id="serviceDirectory">
+  <div class="service-browser-title"><div><span class="eyebrow">ALL INDIA SERVICE DIRECTORY</span><h2>Explore Government & Digital Services</h2><p>Search by service name, choose a category or select your State / Union Territory.</p></div><span class="service-total">2,509 SERVICES</span></div>
+  <div class="panel service-list-panel"><div class="selectors"><label>State / Union Territory<select id="state"></select></label><label>Search service<input id="search" placeholder="Search Aadhaar, PAN, Ration Card, Driving Licence..."></label></div><div class="filters" id="filters"></div><div class="count" id="count">Services load after partner login.</div><div class="services" id="services"></div></div>
+</section>
+
+<section class="panel transaction-history-page" id="transactionHistoryPage" hidden>
+ <div class="wallet-history-head"><h2>Complete Transaction History</h2><button class="primary" type="button" id="backToWorkspace">Back to Workspace</button></div>
+ <div id="transactionHistoryContent"></div>
+</section>
 </div></div></section>
+<div class="recharge-modal" id="rechargeModal" hidden role="dialog" aria-modal="true" aria-label="Wallet Recharge Application">
+ <div class="recharge-modal-card"><div class="recharge-modal-head"><strong>Wallet Recharge Application</strong><button type="button" id="closeRechargeModal">✕</button></div><iframe src="recharge.html" title="Wallet Recharge Application"></iframe></div>
+</div>
 
 
 
 
-<section class="agent-widget" id="serviceAgent" aria-label="NISAR service help assistant">
+
+<section class="agent-widget" id="serviceAgent" aria-label="NISAR service help assistant"> id="serviceAgent" aria-label="NISAR service help assistant">
   <div class="agent-head"><div><b> NISAR Service Assistant</b><small>Ask about services, documents, fees or application links</small></div><button type="button" id="agentClear" aria-label="Clear chat">Clear</button></div>
   <div class="agent-messages" id="agentMessages" aria-live="polite"><div class="agent-bubble agent-bot">Namaste! I can help you find a service and share basic service information. Please do not send Aadhaar numbers, OTPs, passwords or bank details.</div></div>
   <form class="agent-form" id="agentForm"><input id="agentQuestion" maxlength="240" placeholder="Example: How to apply for PAN card?" autocomplete="off" required><button class="primary" type="submit">Send</button></form>

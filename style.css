@@ -230,3 +230,17 @@ body{background:var(--nds-bg)}
 #dashboardSupport{margin-top:20px}
 @media(max-width:850px){.dashboard-shell{grid-template-columns:1fr;gap:12px;padding:0 12px}.dashboard-sidebar{position:relative;top:auto;min-height:0;padding:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.sidebar-brand{grid-column:1/-1;padding-bottom:10px}.sidebar-label,.sidebar-note{display:none}.dashboard-nav{justify-content:center;flex-direction:column;gap:4px;text-align:center;padding:9px 4px;font-size:10px}.dashboard-nav span{font-size:17px}.dashboard-mobile-title{display:none}}
 @media(max-width:520px){.dashboard-shell{padding:0 8px}.dashboard-sidebar{grid-template-columns:repeat(3,minmax(0,1fr));border-radius:12px}.dashboard-nav{font-size:9px}.dashboard-brand b{font-size:11px}#servicesPanel .heading{padding:15px}#servicesPanel .service{flex-wrap:wrap}#servicesPanel .service .primary{margin-left:48px}}
+
+/* Workspace actions and focused transaction/recharge views */
+#servicesPanel .heading .primary{margin:6px 6px 0 0}
+#servicesPanel .wallet-panel{margin:14px 0 18px}
+#servicesPanel .wallet-actions{display:flex;gap:8px;flex-wrap:wrap}
+.transaction-history-page{margin:16px 0;padding:18px}
+.transaction-history-page .wallet-history-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.recharge-modal{position:fixed;inset:0;z-index:9999;background:#071827bb;display:grid;place-items:center;padding:16px}
+.recharge-modal[hidden]{display:none}
+.recharge-modal-card{width:min(900px,96vw);height:min(760px,92vh);background:#fff;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 20px 70px #0005}
+.recharge-modal-head{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:#102b46;color:#fff}
+.recharge-modal-head button{border:0;border-radius:8px;padding:7px 11px;cursor:pointer}
+.recharge-modal-card iframe{border:0;width:100%;height:100%;background:#fff}
+@media(max-width:600px){.recharge-modal{padding:5px}.recharge-modal-card{width:100%;height:95vh;border-radius:10px}}

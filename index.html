@@ -55,8 +55,23 @@ body{background:#eef3f8;color:var(--portal-ink)}
 <div class="partner-actions"><button class="primary" type="button" data-open-partner="Retailer">Apply for Retailer ID — ₹299</button><button class="primary" type="button" data-open-partner="Distributor">Apply for Distributor ID — ₹499</button></div>
 <form id="partnerLoginForm" class="login-form"><h3>Approved Partner Login</h3><label>Partner ID<input name="partnerId" required></label><label>Password<input name="password" type="password" required></label><button class="primary" type="submit">Login</button><p id="loginMessage" aria-live="polite"></p></form><a class="forgot-link" href="forgot-password.html">Forgot Password?</a>
 </section>
-<section class="panel" id="servicesPanel" hidden><div class="heading"><div><span class="eyebrow">SERVICE APPLICATION</span><h2 id="browseTitle">Find a service to apply</h2><p id="partnerWelcome"></p><button class="primary" id="downloadDistributorCertificate" type="button" hidden>Download Partner ID Certificate</button><a class="primary" href="recharge.html">Wallet Recharge</a></div></div>
-<section class="service-browser">
+<section class="panel" id="servicesPanel" hidden>
+<div class="dashboard-shell">
+<aside class="dashboard-sidebar" aria-label="Dashboard navigation">
+<div class="sidebar-brand"><span class="sidebar-logo">N</span><div><b>NISAR DIGITAL</b><small>PARTNER WORKSPACE</small></div></div>
+<div class="sidebar-label">WORKSPACE</div>
+<a class="dashboard-nav active" href="#serviceDirectory"><span>▦</span> Services Dashboard</a>
+<a class="dashboard-nav" href="#walletPanel"><span>◉</span> Wallet & Recharge</a>
+<a class="dashboard-nav" href="#walletHistory"><span>↻</span> Transaction History</a>
+<a class="dashboard-nav" href="#walletPanel"><span>₹</span> Commission Summary</a>
+<a class="dashboard-nav" href="#serviceAgent"><span>✦</span> Help Assistant</a>
+<a class="dashboard-nav" href="#dashboardSupport"><span>☎</span> Support</a>
+<div class="sidebar-note"><b>2,509 Services</b><small>All India • 36 States & UTs</small></div>
+</aside>
+<div class="dashboard-main">
+<div class="dashboard-mobile-title"><span class="sidebar-logo">N</span><b>Partner Workspace</b><span class="dashboard-secure">● Secure</span></div>
+<div class="heading"><div><span class="eyebrow">SERVICE APPLICATION</span><h2 id="browseTitle">Find a service to apply</h2><p id="partnerWelcome"></p><button class="primary" id="downloadDistributorCertificate" type="button" hidden>Download Partner ID Certificate</button><a class="primary" href="recharge.html">Wallet Recharge</a></div></div>
+<section class="service-browser" id="serviceDirectory">
   <div class="service-browser-title"><div><span class="eyebrow">ALL INDIA SERVICE DIRECTORY</span><h2>Explore Government & Digital Services</h2><p>Search by service name, choose a category or select your State / Union Territory.</p></div><span class="service-total">2,509 SERVICES</span></div>
   <div class="panel service-list-panel"><div class="selectors"><label>State / Union Territory<select id="state"></select></label><label>Search service<input id="search" placeholder="Search Aadhaar, PAN, Ration Card, Driving Licence..."></label></div><div class="filters" id="filters"></div><div class="count" id="count">Services load after partner login.</div><div class="services" id="services"></div></div>
 </section>
@@ -66,7 +81,8 @@ body{background:#eef3f8;color:var(--portal-ink)}
   <div class="wallet-history-head"><h3>Wallet Transaction History</h3><span id="walletUpdated">Login to view your transactions</span></div>
   <div class="wallet-table-wrap"><table class="wallet-table"><thead><tr><th>Date & Time</th><th>Transaction</th><th>Details</th><th>Amount</th><th>Status</th></tr></thead><tbody id="walletHistory"><tr><td colspan="5">Wallet history will appear after login.</td></tr></tbody></table></div>
   <p class="wallet-note">Every recharge credit, service charge deduction and commission entry is recorded here. Commission is not added to the valid wallet balance.</p>
-</div></section>
+</div>
+</div></div></section>
 
 
 
@@ -77,7 +93,7 @@ body{background:#eef3f8;color:var(--portal-ink)}
   <form class="agent-form" id="agentForm"><input id="agentQuestion" maxlength="240" placeholder="Example: How to apply for PAN card?" autocomplete="off" required><button class="primary" type="submit">Send</button></form>
   <a class="agent-human" href="https://wa.me/919346551871" target="_blank" rel="noopener">Need a human agent? Chat on WhatsApp</a>
 </section>
-<section class="support"><div><h2>Need help?</h2><p>Call / WhatsApp <b>9346551871</b></p></div><a class="primary" href="https://wa.me/919346551871">WhatsApp Support</a></section></main><footer>GOVERNMENT & DIGITAL SERVICES PORTAL • All India • No banking services</footer>
+<section class="support" id="dashboardSupport"><div><h2>Need help?</h2><p>Call / WhatsApp <b>9346551871</b></p></div><a class="primary" href="https://wa.me/919346551871">WhatsApp Support</a></section></main><footer>GOVERNMENT & DIGITAL SERVICES PORTAL • All India • No banking services</footer>
 <dialog id="applyDialog"><button class="close" id="close" type="button" aria-label="Close form">×</button><span class="eyebrow">SERVICE REQUEST</span><h2 id="applyName">Apply for service</h2><p id="applyCategory"></p><form id="applyForm"><label>Customer full name<input name="name" placeholder="Customer full name" required maxlength="80"></label><label>Customer mobile number<input name="mobile" placeholder="10-digit customer mobile" required pattern="[0-9]{10}" inputmode="numeric"></label>
 <label>Partner ID<input name="partnerIdDisplay" id="applyPartnerId" readonly></label>
 <label>State / Union Territory<select name="customerState" id="customerState" required><option value="">Select customer state / UT</option></select></label>

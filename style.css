@@ -203,3 +203,30 @@ body{background:#f2f6fb;color:#18324b}
 .services-dashboard .wallet-table{min-width:620px}
 .services-dashboard .wallet-note{color:#718398;font-size:12px}
 @media(max-width:650px){main{padding:14px 12px 30px}.services-dashboard>.heading,.services-dashboard>.panel,.services-dashboard .wallet-panel{padding:15px}.services-dashboard .selectors{grid-template-columns:1fr}.services-dashboard .services{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.services-dashboard .service{grid-template-columns:34px minmax(0,1fr);gap:8px;padding:10px;min-height:80px}.services-dashboard .service>span{width:34px;height:34px;font-size:18px}.services-dashboard .service b{font-size:12px}.services-dashboard .wallet-cards{grid-template-columns:1fr}.services-dashboard .wallet-top{align-items:flex-start;flex-direction:column}.services-dashboard .wallet-top button{width:100%}}
+
+/* NISAR partner workspace navigation — visual-only; existing service and wallet IDs remain intact */
+:root{--nds-navy:#102b46;--nds-teal:#087f8c;--nds-gold:#e6ad45;--nds-bg:#f3f7fa}
+body{background:var(--nds-bg)}
+.dashboard-shell{display:grid;grid-template-columns:245px minmax(0,1fr);gap:22px;align-items:start;max-width:1500px;margin:22px auto;padding:0 18px}
+#servicesPanel{padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+.dashboard-sidebar{position:sticky;top:16px;min-height:calc(100vh - 32px);padding:22px 15px;background:linear-gradient(165deg,#102b46,#164b61);border-radius:18px;color:#fff;box-shadow:0 14px 34px #102b4622;display:flex;flex-direction:column;gap:7px}
+.sidebar-brand{display:flex;align-items:center;gap:11px;padding:2px 8px 22px;border-bottom:1px solid #ffffff24}
+.sidebar-brand b{display:block;font-size:13px;letter-spacing:.04em}.sidebar-brand small{display:block;color:#b9d2df;font-size:9px;letter-spacing:.12em;margin-top:4px}
+.sidebar-logo{display:inline-grid;place-items:center;flex:none;width:38px;height:38px;border-radius:12px;background:linear-gradient(145deg,#e6ad45,#f5d58b);color:#102b46;font-weight:900;font-size:22px}
+.sidebar-label{padding:16px 10px 5px;color:#9db9c9;font-size:9px;font-weight:800;letter-spacing:.16em}
+.dashboard-nav{display:flex;align-items:center;gap:12px;padding:12px 11px;border-radius:10px;color:#dceaf1;text-decoration:none;font-size:12px;font-weight:700;transition:.15s}
+.dashboard-nav span{width:22px;text-align:center;font-size:17px;color:#f2c56f}
+.dashboard-nav:hover,.dashboard-nav.active{background:#ffffff19;color:#fff}
+.sidebar-note{margin-top:auto;padding:14px 12px;border:1px solid #ffffff25;background:#ffffff0d;border-radius:12px}
+.sidebar-note b,.sidebar-note small{display:block}.sidebar-note b{font-size:12px}.sidebar-note small{margin-top:5px;color:#b9d2df;font-size:10px}
+.dashboard-main{min-width:0}.dashboard-mobile-title{display:none}
+#servicesPanel .heading{margin-top:0}
+#servicesPanel .service-browser{margin-top:18px}
+#serviceDirectory,#walletPanel,#serviceAgent,#dashboardSupport{scroll-margin-top:18px}
+#servicesPanel .service{display:flex;align-items:center;gap:10px}
+#servicesPanel .service>div{flex:1;min-width:0}
+#servicesPanel .service>span{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:10px;background:#eaf3f7;font-size:21px}
+#servicesPanel .service .primary{flex:none}
+#dashboardSupport{margin-top:20px}
+@media(max-width:850px){.dashboard-shell{grid-template-columns:1fr;gap:12px;padding:0 12px}.dashboard-sidebar{position:relative;top:auto;min-height:0;padding:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.sidebar-brand{grid-column:1/-1;padding-bottom:10px}.sidebar-label,.sidebar-note{display:none}.dashboard-nav{justify-content:center;flex-direction:column;gap:4px;text-align:center;padding:9px 4px;font-size:10px}.dashboard-nav span{font-size:17px}.dashboard-mobile-title{display:none}}
+@media(max-width:520px){.dashboard-shell{padding:0 8px}.dashboard-sidebar{grid-template-columns:repeat(3,minmax(0,1fr));border-radius:12px}.dashboard-nav{font-size:9px}.dashboard-brand b{font-size:11px}#servicesPanel .heading{padding:15px}#servicesPanel .service{flex-wrap:wrap}#servicesPanel .service .primary{margin-left:48px}}

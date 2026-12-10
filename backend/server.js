@@ -111,9 +111,9 @@ const NDS_LANGUAGES={en:'English',hi:'Hindi',te:'Telugu',ur:'Urdu',ml:'Malayalam
 async function geminiGenerate(prompt){
  const key=process.env.GEMINI_API_KEY;
  if(!key) return null;
- const model=process.env.GEMINI_MODEL||'gemini-2.5-flash';
+ const model=process.env.GEMINI_MODEL||'gemini-3.5-flash-lite';
  const url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
- const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:900}})});
+ const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:4096}})});
  const payload=await response.json().catch(()=>({}));
  if(!response.ok) throw new Error(payload.error?.message||`Gemini request failed (${response.status})`);
  return payload.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('').trim()||null;

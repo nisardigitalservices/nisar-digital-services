@@ -108,12 +108,12 @@ function serviceGuidance(item){
 }
 
 const NDS_LANGUAGES={en:'English',hi:'Hindi',te:'Telugu',ur:'Urdu',ml:'Malayalam',ta:'Tamil',kn:'Kannada',mr:'Marathi',bn:'Bengali',pa:'Punjabi'};
-async function geminiGenerate(prompt,maxOutputTokens=900,temperature=0.2){
+async function geminiGenerate(prompt){
  const key=process.env.GEMINI_API_KEY;
  if(!key) return null;
  const model=process.env.GEMINI_MODEL||'gemini-2.5-flash';
  const url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
- const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature,maxOutputTokens}})});
+ const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.15,maxOutputTokens:8192}})});
  const payload=await response.json().catch(()=>({}));
  if(!response.ok) throw new Error(payload.error?.message||`Gemini request failed (${response.status})`);
  return payload.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('').trim()||null;
@@ -162,47 +162,29 @@ app.post('/api/assistant/ask',async(q,s)=>{
  }catch(e){console.error('NISAR assistant error:',e.message);s.status(503).json({message:'Service assistant is temporarily unavailable. Please try again or contact support.'});}
 });
 
-// Fast translation cache: shared across requests on this Render instance; no database/schema changes.
 const ndsServerTranslationCache=new Map();
-const ndsTranslationInFlight=new Map();
-const NDS_TRANSLATION_CACHE_LIMIT=12000;
-function ndsTranslationCacheSet(key,value){
- if(ndsServerTranslationCache.has(key))ndsServerTranslationCache.delete(key);
- ndsServerTranslationCache.set(key,value);
- if(ndsServerTranslationCache.size>NDS_TRANSLATION_CACHE_LIMIT){const oldest=ndsServerTranslationCache.keys().next().value;ndsServerTranslationCache.delete(oldest);}
-}
+const ndsTranslationInflight=new Map();
 app.post('/api/translate',async(q,s)=>{
  try{
-  const lang=String(q.body?.language||'').toLowerCase(),texts=Array.isArray(q.body?.texts)?q.body.texts.slice(0,80).map(x=>String(x||'').slice(0,220)): [];
+  const lang=String(q.body?.language||'').toLowerCase(),texts=Array.isArray(q.body?.texts)?q.body.texts.slice(0,80).map(x=>String(x||'').slice(0,220)):[];
   if(!NDS_LANGUAGES[lang]||lang==='en')return s.json({translations:texts});
   if(!texts.length)return s.json({translations:[]});
-  const keys=texts.map(x=>`${lang}|${x}`),translations=new Array(texts.length);
-  const pending=[];
-  for(let i=0;i<texts.length;i++){
-   if(ndsServerTranslationCache.has(keys[i]))translations[i]=ndsServerTranslationCache.get(keys[i]);
-   else if(ndsTranslationInFlight.has(keys[i]))pending.push({i,key:keys[i],promise:ndsTranslationInFlight.get(keys[i])});
-   else pending.push({i,key:keys[i],text:texts[i]});
-  }
-  const fresh=pending.filter(x=>Object.prototype.hasOwnProperty.call(x,'text'));
-  if(fresh.length){
-   const prompt=`Translate every item into ${NDS_LANGUAGES[lang]}. These are Indian government-service names and category labels. Use natural, accurate local-language terminology and the appropriate script. Keep abbreviations, official scheme names, IDs, numbers, URLs and brand names unchanged where appropriate. Do not omit, combine, explain or reorder items. Return ONLY a JSON array containing exactly ${fresh.length} translated strings in the same order. Items: ${JSON.stringify(fresh.map(x=>x.text))}`;
-   const task=(async()=>{
-    const raw=await geminiGenerate(prompt,4096,0.1);
-    if(!raw)throw new Error('Translation model returned an empty response');
-    const cleaned=raw.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim();
-    const first=cleaned.indexOf('['),last=cleaned.lastIndexOf(']');
+  const keys=texts.map(x=>lang+'|'+x),missing=[...new Set(texts.filter(x=>!ndsServerTranslationCache.has(lang+'|'+x)))];
+  if(missing.length){
+   const batchKey=lang+'|'+missing.slice().sort().join('\u001f');
+   let job=ndsTranslationInflight.get(batchKey);
+   if(!job){job=(async()=>{
+    const prompt=`Translate every input string into ${NDS_LANGUAGES[lang]}. This is a complete service-directory translation. Translate ordinary service names and category labels naturally; retain official acronyms, scheme names, IDs, numbers, URLs and brand names where appropriate. Do not leave ordinary English phrases untranslated. Return ONLY a valid JSON array with exactly ${missing.length} strings in the same order. Input: ${JSON.stringify(missing)}`;
+    const raw=await geminiGenerate(prompt);if(!raw)throw new Error('Translation model returned no output');
+    const cleaned=raw.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim(),first=cleaned.indexOf('['),last=cleaned.lastIndexOf(']');
     if(first<0||last<first)throw new Error('Gemini did not return a JSON translation array');
-    const parsed=JSON.parse(cleaned.slice(first,last+1));
-    if(!Array.isArray(parsed)||parsed.length!==fresh.length)throw new Error('Invalid translation response length');
-    parsed.forEach((value,j)=>{const item=fresh[j],translated=String(value||item.text);ndsTranslationCacheSet(item.key,translated);});
-    return parsed.map((value,j)=>String(value||fresh[j].text));
-   })();
-   fresh.forEach(x=>ndsTranslationInFlight.set(x.key,task.then(values=>values[fresh.findIndex(y=>y.key===x.key)])));
-   try{const values=await task;fresh.forEach((x,j)=>{translations[x.i]=values[j];});}
-   finally{fresh.forEach(x=>ndsTranslationInFlight.delete(x.key));}
+    const parsed=JSON.parse(cleaned.slice(first,last+1));if(!Array.isArray(parsed)||parsed.length!==missing.length)throw new Error('Incomplete translation response');
+    parsed.forEach((value,i)=>{const translated=String(value||'').trim();if(translated)ndsServerTranslationCache.set(lang+'|'+missing[i],translated);});
+   })().finally(()=>ndsTranslationInflight.delete(batchKey));ndsTranslationInflight.set(batchKey,job);}
+   await job;
   }
-  for(const item of pending.filter(x=>x.promise))translations[item.i]=await item.promise;
-  s.json({translations:translations.map((x,i)=>String(x||texts[i]))});
+  const translations=texts.map((x,i)=>ndsServerTranslationCache.get(keys[i])||x);
+  s.json({translations,cached:translations.filter((x,i)=>x!==texts[i]).length});
  }catch(e){console.error('NISAR translation error:',e.message);s.status(503).json({message:'Translation temporarily unavailable.'});}
 });
 app.get('/api/services',partnerAuth,async(q,s)=>{let term=String(q.query.q||'').toLowerCase();let catalogue=await getCatalog();let services=catalogue.filter(x=>!term||(`${x.name} ${x.category}`).toLowerCase().includes(term));s.json({total:services.length,services})});

@@ -26,10 +26,10 @@ async function ndsTranslateTexts(lang,texts,namespace='service'){
  const cacheKey=x=>namespace+'|'+lang+'|'+x;
  const missing=[];
  for(const x of unique){const k=cacheKey(x);if(ndsTranslationCache[k])result[x]=ndsTranslationCache[k];else if(persistent[k]){result[x]=persistent[k];ndsTranslationCache[k]=persistent[k];}else missing.push(x);}
- const chunks=[];for(let i=0;i<missing.length;i+=30)chunks.push(missing.slice(i,i+30));
+ const chunks=[];for(let i=0;i<missing.length;i+=80)chunks.push(missing.slice(i,i+80));
  let next=0;
  async function worker(){while(next<chunks.length){const chunk=chunks[next++];try{const r=await fetch(api('/api/translate'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({language:lang,texts:chunk})});if(!r.ok)continue;const d=await r.json();chunk.forEach((x,j)=>{const translated=String(d.translations?.[j]||x);result[x]=translated;ndsTranslationCache[cacheKey(x)]=translated;persistent[cacheKey(x)]=translated;});}catch(e){console.warn('NISAR translation request failed:',e.message);}}}
- await Promise.all(Array.from({length:Math.min(3,chunks.length)},()=>worker()));
+ await Promise.all(Array.from({length:Math.min(5,chunks.length)},()=>worker()));
  ndsWritePersistentTranslations(persistent);
  return result;
 }

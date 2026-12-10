@@ -113,7 +113,7 @@ async function geminiGenerate(prompt){
  if(!key) return null;
  const model=process.env.GEMINI_MODEL||'gemini-2.5-flash';
  const url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
- const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.15,maxOutputTokens:8192}})});
+ const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.1,maxOutputTokens:4096}})});
  const payload=await response.json().catch(()=>({}));
  if(!response.ok) throw new Error(payload.error?.message||`Gemini request failed (${response.status})`);
  return payload.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('').trim()||null;
@@ -166,7 +166,7 @@ const ndsServerTranslationCache=new Map();
 const ndsTranslationInflight=new Map();
 app.post('/api/translate',async(q,s)=>{
  try{
-  const lang=String(q.body?.language||'').toLowerCase(),texts=Array.isArray(q.body?.texts)?q.body.texts.slice(0,80).map(x=>String(x||'').slice(0,220)):[];
+  const lang=String(q.body?.language||'').toLowerCase(),texts=Array.isArray(q.body?.texts)?q.body.texts.slice(0,20).map(x=>String(x||'').slice(0,220)):[];
   if(!NDS_LANGUAGES[lang]||lang==='en')return s.json({translations:texts});
   if(!texts.length)return s.json({translations:[]});
   const keys=texts.map(x=>lang+'|'+x),missing=[...new Set(texts.filter(x=>!ndsServerTranslationCache.has(lang+'|'+x)))];
@@ -174,7 +174,12 @@ app.post('/api/translate',async(q,s)=>{
    const batchKey=lang+'|'+missing.slice().sort().join('\u001f');
    let job=ndsTranslationInflight.get(batchKey);
    if(!job){job=(async()=>{
-    const prompt=`Translate every input string into ${NDS_LANGUAGES[lang]}. This is a complete service-directory translation. Translate ordinary service names and category labels naturally; retain official acronyms, scheme names, IDs, numbers, URLs and brand names where appropriate. Do not leave ordinary English phrases untranslated. Return ONLY a valid JSON array with exactly ${missing.length} strings in the same order. Input: ${JSON.stringify(missing)}`;
+    const prompt=`You are a professional ${NDS_LANGUAGES[lang]} translator for an Indian government-services directory.
+Translate EVERY input string into natural, grammatically correct ${NDS_LANGUAGES[lang]}.
+Do not leave ordinary English words or phrases in English. Translate service names and category labels completely.
+Keep only official acronyms, registered scheme/brand names, IDs, numbers and URLs unchanged when translation would be incorrect.
+Preserve the exact input order. Return ONLY a valid JSON array containing exactly ${missing.length} non-empty strings, with no markdown or explanation.
+Input strings: ${JSON.stringify(missing)}`;
     const raw=await geminiGenerate(prompt);if(!raw)throw new Error('Translation model returned no output');
     const cleaned=raw.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim(),first=cleaned.indexOf('['),last=cleaned.lastIndexOf(']');
     if(first<0||last<first)throw new Error('Gemini did not return a JSON translation array');

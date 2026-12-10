@@ -106,31 +106,63 @@ function serviceGuidance(item){
  if(note && !/check the official department portal/i.test(note)) lines.push(note);
  return lines.join(' ');
 }
+
+const NDS_LANGUAGES={en:'English',hi:'Hindi',te:'Telugu',ur:'Urdu',ml:'Malayalam',ta:'Tamil',kn:'Kannada',mr:'Marathi',bn:'Bengali',pa:'Punjabi'};
+async function geminiGenerate(prompt){
+ const key=process.env.GEMINI_API_KEY;
+ if(!key) return null;
+ const model=process.env.GEMINI_MODEL||'gemini-2.5-flash';
+ const url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+ const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:900}})});
+ const payload=await response.json().catch(()=>({}));
+ if(!response.ok) throw new Error(payload.error?.message||`Gemini request failed (${response.status})`);
+ return payload.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('').trim()||null;
+}
 app.post('/api/assistant/ask',async(q,s)=>{
- const question=String((q.body||{}).question||'').trim().slice(0,240);
- if(question.length<2)return s.status(400).json({message:'Please type a service question.'});
- const lower=question.toLowerCase();
- const aliases={'पैन':'pan','पैन कार्ड':'pan','pan card':'pan','आधार':'aadhaar','आधार कार्ड':'aadhaar','राशन कार्ड':'ration card','वोटर':'voter','वोटर कार्ड':'voter','ड्राइविंग लाइसेंस':'driving licence','लाइसेंस':'licence','आयुष्मान':'ayushman','किसान':'farmer','पासपोर्ट':'passport','जन्म प्रमाण पत्र':'birth certificate','मृत्यु प्रमाण पत्र':'death certificate'};
- let normalized=lower;
- for(const [a,b] of Object.entries(aliases)) if(lower.includes(a)) normalized+=' '+b;
- const stop=new Set(['how','what','where','when','for','the','and','can','get','apply','please','tell','about','service','information','need','want','process','करना','कैसे','क्या','है','बताओ','जानकारी']);
- const terms=normalized.replace(/[^a-z0-9\s-]/g,' ').split(/\s+/).filter(w=>w.length>2&&!stop.has(w));
- const liveCatalog=await getCatalog();const matches=liveCatalog.map(item=>{
-   const name=String(item.name||'').toLowerCase(),cat=String(item.category||'').toLowerCase();
-   let score=0; for(const t of terms){if(name.includes(t))score+=4;if(cat.includes(t))score+=2;}
+ try{
+  const question=String((q.body||{}).question||'').trim().slice(0,500);
+  const language=String((q.body||{}).language||'').toLowerCase();
+  const languageName=NDS_LANGUAGES[language]||'the same language used by the customer';
+  if(question.length<2)return s.status(400).json({message:'Please type a service question.'});
+  const lower=question.toLowerCase();
+  const aliases={'पैन':'pan','पैन कार्ड':'pan','pan card':'pan','ఆధార్':'aadhaar','ఆధార్ కార్డు':'aadhaar','ఆధार':'aadhaar','आधार कार्ड':'aadhaar','رشن کارڈ':'ration card','राशन कार्ड':'ration card','వోటర్':'voter','वोटर':'voter','वोटर कार्ड':'voter','ड्राइविंग लाइसेंस':'driving licence','లైసెన్స్':'licence','आयुष्मान':'ayushman','కిసాన్':'farmer','किसान':'farmer','पासपोर्ट':'passport','జనన ధృవీకరణ పత్రం':'birth certificate','जन्म प्रमाण पत्र':'birth certificate','मृत्यु प्रमाण पत्र':'death certificate'};
+  let normalized=lower;
+  for(const [a,b] of Object.entries(aliases))if(lower.includes(a))normalized+=' '+b;
+  const stop=new Set(['how','what','where','when','for','the','and','can','get','apply','please','tell','about','service','information','need','want','process','करना','कैसे','क्या','है','बताओ','जानकारी']);
+  const terms=normalized.replace(/[^a-z0-9\s-]/g,' ').split(/\s+/).filter(w=>w.length>2&&!stop.has(w));
+  const liveCatalog=await getCatalog();
+  const matches=liveCatalog.map(item=>{
+   const name=String(item.name||'').toLowerCase(),cat=String(item.category||'').toLowerCase();let score=0;
+   for(const t of terms){if(name.includes(t))score+=4;if(cat.includes(t))score+=2;}
    if(lower.includes(name)&&name.length>2)score+=8;
    return {item,score};
- }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,3).map(x=>x.item);
- let answer;
- if(/wallet|balance|top.?up|recharge|valid balance/.test(lower)) answer='Wallet information: approved recharge is added to Valid Balance. Each service charge is deducted immediately, and the updated balance and dated credit/debit entry appear in Wallet History.';
- else if(/fee|charge|commission|price/.test(lower)) answer='NISAR service charge is ₹30 per service use. Retailer commission is ₹3 and Distributor commission is ₹5, shown separately from spendable wallet balance. Government fees, if applicable, are separate and depend on the department.';
- else if(matches.length){
-   const item=matches[0];
-   answer='Service information for '+String(item.name||'the selected service')+': '+serviceGuidance(item);
-   if(matches.length>1) answer+=' I also found related catalogue entries: '+matches.slice(1).map(x=>x.name).join(', ')+'. Please mention the exact service name if you mean a different one.';
-   answer+=' I can explain the process and required preparation here, but I will not share an application link in this chat. The application link is shown only through the paid service flow after the required wallet deduction.';
- } else answer='I could not confidently identify the exact service from that question. Please type the service name (for example PAN Card, Aadhaar, Ration Card, Voter ID or Driving Licence). I will explain the process and preparation only; application links are not shared in this assistant.';
- s.json({answer,services:matches.map(item=>({name:item.name,category:item.category}))});
+  }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,4).map(x=>x.item);
+  const context=matches.map(x=>({name:x.name,category:x.category,note:x.note||'',scope:x.scope||'',status:x.status||'',linkNote:x.linkNote||''}));
+  const prompt=`You are NISAR Digital Services customer-support assistant for an India-wide government/digital service directory. Reply ONLY in ${languageName}. The customer's message may be in any of the ten supported languages; detect it and use that language even if the language setting differs. Explain clearly and politely. Identify the exact service from the supplied catalogue context. Explain the likely documents and steps, but distinguish general preparation from officially confirmed requirements. Never invent eligibility, fees, documents, deadlines, or guarantees. If exact documents depend on state/department/service variant, say so and ask one short clarifying question. Do not request Aadhaar number, OTP, password, bank details or other secrets. Do not claim to submit applications or generate official certificates. Do not provide direct application URLs; say links are available only in the portal's permitted paid flow. If no exact match exists, ask the customer to type the exact service name and state. Keep the answer useful and structured with short headings/bullets. Catalogue context (source of truth): ${JSON.stringify(context)}. Customer question: ${question}`;
+  let answer=await geminiGenerate(prompt);
+  if(!answer){
+   const service=matches[0];
+   answer=service
+    ? `${service.name}: ${service.note||'The exact process and document list depend on the state and department.'} Please confirm your state and the exact service type so I can guide you correctly.`
+    : 'I could not identify the exact service. Please type its name and your state so I can guide you.';
+  }
+  s.json({answer,services:matches.map(item=>({name:item.name,category:item.category}))});
+ }catch(e){console.error('NISAR assistant error:',e.message);s.status(503).json({message:'Service assistant is temporarily unavailable. Please try again or contact support.'});}
+});
+
+app.post('/api/translate',async(q,s)=>{
+ try{
+  const lang=String(q.body?.language||'').toLowerCase(),texts=Array.isArray(q.body?.texts)?q.body.texts.slice(0,80).map(x=>String(x||'').slice(0,220)): [];
+  if(!NDS_LANGUAGES[lang]||lang==='en')return s.json({translations:texts});
+  if(!texts.length)return s.json({translations:[]});
+  const prompt=`Translate each string into ${NDS_LANGUAGES[lang]}. Preserve service names, abbreviations, IDs, numbers, URLs and product/brand names where appropriate. Return ONLY a valid JSON array of strings in exactly the same order and count. Strings: ${JSON.stringify(texts)}`;
+  const raw=await geminiGenerate(prompt);
+  if(!raw) return s.status(503).json({message:'Translation is unavailable. Configure GEMINI_API_KEY.'});
+  const cleaned=raw.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim();
+  const parsed=JSON.parse(cleaned);
+  if(!Array.isArray(parsed)||parsed.length!==texts.length)throw new Error('Invalid translation response');
+  s.json({translations:parsed.map((x,i)=>String(x||texts[i]))});
+ }catch(e){console.error('NISAR translation error:',e.message);s.status(503).json({message:'Translation temporarily unavailable.'});}
 });
 app.get('/api/services',partnerAuth,async(q,s)=>{let term=String(q.query.q||'').toLowerCase();let catalogue=await getCatalog();let services=catalogue.filter(x=>!term||(`${x.name} ${x.category}`).toLowerCase().includes(term));s.json({total:services.length,services})});
 app.get('/api/partner/me',partnerAuth,async(q,s)=>{const d=await getWallet();s.json({partner:{name:q.partner.name,role:q.partner.role,partnerId:q.partner.partnerId,mobile:q.partner.mobile,state:q.partner.state,city:q.partner.city,district:q.partner.district,email:q.partner.email},commissionBalance:commissionBalanceFor(d,q.partner.mobile)})});

@@ -256,3 +256,6 @@ body{background:var(--nds-bg)}
 #commissionSummaryPage .wallet-card{max-width:420px}
 #commissionSummaryPage h3{margin:8px 0 0}
 @media(max-width:850px){.sidebar-balance{max-width:260px}.dashboard-sidebar{gap:5px}}
+
+/* Requested partner welcome awareness note — scoped to the existing welcome dialog */
+#partnerWelcomeDialog .partner-welcome-awareness{margin:16px 0;padding:14px 16px;border-left:4px solid #d4a64a;border-radius:10px;background:#fff8e9;color:#604a20;line-height:1.65;font-size:14px}

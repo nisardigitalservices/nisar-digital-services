@@ -139,12 +139,24 @@ app.post('/api/assistant/ask',async(q,s)=>{
   }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,4).map(x=>x.item);
   const context=matches.map(x=>({name:x.name,category:x.category,note:x.note||'',scope:x.scope||'',status:x.status||'',linkNote:x.linkNote||''}));
   const prompt=`You are NISAR Digital Services customer-support assistant for an India-wide government/digital service directory. Reply ONLY in ${languageName}. The customer's message may be in any of the ten supported languages; detect it and use that language even if the language setting differs. Explain clearly and politely. Identify the exact service from the supplied catalogue context. Explain the likely documents and steps, but distinguish general preparation from officially confirmed requirements. Never invent eligibility, fees, documents, deadlines, or guarantees. If exact documents depend on state/department/service variant, say so and ask one short clarifying question. Do not request Aadhaar number, OTP, password, bank details or other secrets. Do not claim to submit applications or generate official certificates. Do not provide direct application URLs; say links are available only in the portal's permitted paid flow. If no exact match exists, ask the customer to type the exact service name and state. Keep the answer useful and structured with short headings/bullets. Catalogue context (source of truth): ${JSON.stringify(context)}. Customer question: ${question}`;
-  let answer=await geminiGenerate(prompt);
+  let answer=null;
+  try{answer=await geminiGenerate(prompt);}catch(aiError){console.error('NISAR Gemini assistant generation failed:',aiError.message);}
   if(!answer){
    const service=matches[0];
-   answer=service
-    ? `${service.name}: ${service.note||'The exact process and document list depend on the state and department.'} Please confirm your state and the exact service type so I can guide you correctly.`
-    : 'I could not identify the exact service. Please type its name and your state so I can guide you.';
+   const unavailable={
+    en:'I found the service in the NISAR catalogue, but the AI response service is temporarily unavailable. Please try again shortly. No application has been submitted.',
+    hi:'यह सेवा NISAR सूची में मिल गई है, लेकिन AI जवाब सेवा अभी अस्थायी रूप से उपलब्ध नहीं है। कृपया थोड़ी देर बाद फिर कोशिश करें। कोई आवेदन जमा नहीं किया गया है।',
+    te:'ఈ సేవ NISAR జాబితాలో కనిపించింది, కానీ AI సమాధాన సేవ తాత్కాలికంగా అందుబాటులో లేదు. కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి. ఎలాంటి దరఖాస్తు సమర్పించబడలేదు.',
+    ur:'یہ سروس NISAR فہرست میں مل گئی ہے، لیکن AI جواب کی سہولت عارضی طور پر دستیاب نہیں۔ براہ کرم کچھ دیر بعد دوبارہ کوشش کریں۔ کوئی درخواست جمع نہیں ہوئی۔',
+    ml:'ഈ സേവനം NISAR പട്ടികയിൽ കണ്ടെത്തി, പക്ഷേ AI മറുപടി സേവനം താൽക്കാലികമായി ലഭ്യമല്ല. കുറച്ച് കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കുക. അപേക്ഷ സമർപ്പിച്ചിട്ടില്ല.',
+    ta:'இந்தச் சேவை NISAR பட்டியலில் உள்ளது; ஆனால் AI பதில் சேவை தற்காலிகமாக கிடைக்கவில்லை. சிறிது நேரம் கழித்து மீண்டும் முயற்சிக்கவும். எந்த விண்ணப்பமும் சமர்ப்பிக்கப்படவில்லை.',
+    kn:'ಈ ಸೇವೆ NISAR ಪಟ್ಟಿಯಲ್ಲಿ ಕಂಡುಬಂದಿದೆ, ಆದರೆ AI ಉತ್ತರ ಸೇವೆ ತಾತ್ಕಾಲಿಕವಾಗಿ ಲಭ್ಯವಿಲ್ಲ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. ಯಾವುದೇ ಅರ್ಜಿ ಸಲ್ಲಿಸಲಾಗಿಲ್ಲ.',
+    mr:'ही सेवा NISAR यादीत सापडली, परंतु AI उत्तर सेवा सध्या तात्पुरती उपलब्ध नाही. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा. कोणताही अर्ज सादर केलेला नाही.',
+    bn:'এই পরিষেবাটি NISAR তালিকায় পাওয়া গেছে, তবে AI উত্তর পরিষেবা সাময়িকভাবে উপলব্ধ নয়। অনুগ্রহ করে কিছুক্ষণ পরে আবার চেষ্টা করুন। কোনো আবেদন জমা হয়নি।',
+    pa:'ਇਹ ਸੇਵਾ NISAR ਸੂਚੀ ਵਿੱਚ ਮਿਲ ਗਈ ਹੈ, ਪਰ AI ਜਵਾਬ ਸੇਵਾ ਅਸਥਾਈ ਤੌਰ ਤੇ ਉਪਲਬਧ ਨਹੀਂ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਕੁਝ ਸਮੇਂ ਬਾਅਦ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ। ਕੋਈ ਅਰਜ਼ੀ ਜਮ੍ਹਾਂ ਨਹੀਂ ਹੋਈ।'
+   };
+   answer=service?unavailable[language]||unavailable.en:
+    (language==='hi'?'कृपया सेवा का सही नाम और अपना राज्य लिखें, ताकि मैं सही सेवा पहचान सकूँ।':language==='te'?'సరైన సేవను గుర్తించడానికి దయచేసి సేవ పేరు మరియు మీ రాష్ట్రాన్ని నమోదు చేయండి.':unavailable[language]||unavailable.en);
   }
   s.json({answer,services:matches.map(item=>({name:item.name,category:item.category}))});
  }catch(e){console.error('NISAR assistant error:',e.message);s.status(503).json({message:'Service assistant is temporarily unavailable. Please try again or contact support.'});}
@@ -159,7 +171,9 @@ app.post('/api/translate',async(q,s)=>{
   const raw=await geminiGenerate(prompt);
   if(!raw) return s.status(503).json({message:'Translation is unavailable. Configure GEMINI_API_KEY.'});
   const cleaned=raw.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim();
-  const parsed=JSON.parse(cleaned);
+  const first=cleaned.indexOf('['),last=cleaned.lastIndexOf(']');
+  if(first<0||last<first)throw new Error('Gemini did not return a JSON translation array');
+  const parsed=JSON.parse(cleaned.slice(first,last+1));
   if(!Array.isArray(parsed)||parsed.length!==texts.length)throw new Error('Invalid translation response');
   s.json({translations:parsed.map((x,i)=>String(x||texts[i]))});
  }catch(e){console.error('NISAR translation error:',e.message);s.status(503).json({message:'Translation temporarily unavailable.'});}

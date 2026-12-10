@@ -58,23 +58,20 @@ body{background:#eef3f8;color:var(--portal-ink)}
 <section class="panel" id="servicesPanel" hidden>
 <div class="dashboard-shell">
 <aside class="dashboard-sidebar" aria-label="Dashboard navigation">
-<div class="sidebar-brand"><span class="sidebar-logo">N</span><div><b>NISAR DIGITAL</b><small>NISAR DIGITAL SERVICE PORTAL</small></div></div>
-<div class="sidebar-balance" aria-live="polite"><small>VALID / AVAILABLE BALANCE</small><strong id="sidebarValidBalance">₹—</strong></div>
+<div class="sidebar-brand"><span class="sidebar-logo">N</span><div><b>NISAR DIGITAL</b><small>PARTNER WORKSPACE</small></div></div>
 <div class="sidebar-label">WORKSPACE</div>
-<a class="dashboard-nav active" href="#serviceDirectory" id="navServicesDashboard"><span>▦</span> Services Dashboard</a>
-<button class="dashboard-nav sidebar-action" type="button" id="sidebarDownloadCertificate"><span>▣</span> Download Retailer / Distributor Certificate</button>
-<button class="dashboard-nav sidebar-action" type="button" id="sidebarValidRecharge"><span>＋</span> Valid Recharge</button>
-<button class="dashboard-nav sidebar-action" type="button" id="sidebarRefreshBalance"><span>↻</span> Refresh Balance</button>
-<button class="dashboard-nav sidebar-action" type="button" id="sidebarTransactionHistory"><span>▤</span> Transaction History</button>
-<button class="dashboard-nav sidebar-action" type="button" id="sidebarCommissionSummary"><span>₹</span> Commission Summary</button>
+<a class="dashboard-nav active" href="#serviceDirectory"><span>▦</span> Services Dashboard</a>
+<a class="dashboard-nav" href="#walletPanel"><span>◉</span> Wallet & Recharge</a>
+<a class="dashboard-nav" href="#walletHistory"><span>↻</span> Transaction History</a>
+<a class="dashboard-nav" href="#walletPanel"><span>₹</span> Commission Summary</a>
 <a class="dashboard-nav" href="#serviceAgent"><span>✦</span> Help Assistant</a>
 <a class="dashboard-nav" href="#dashboardSupport"><span>☎</span> Support</a>
 <div class="sidebar-note"><b>2,509 Services</b><small>All India • 36 States & UTs</small></div>
 </aside>
 <div class="dashboard-main">
 <div class="dashboard-mobile-title"><span class="sidebar-logo">N</span><b>Partner Workspace</b><span class="dashboard-secure">● Secure</span></div>
-<div class="heading"><div><span class="eyebrow">SERVICE APPLICATION</span><h2 id="browseTitle">Find a service to apply</h2><p id="partnerWelcome"></p></div></div>
-<div class="wallet-panel" id="walletPanel" aria-live="polite" hidden>
+<div class="heading"><div><span class="eyebrow">SERVICE APPLICATION</span><h2 id="browseTitle">Find a service to apply</h2><p id="partnerWelcome"></p><button class="primary" id="downloadDistributorCertificate" type="button" hidden>Download Partner ID Certificate</button><button class="primary" type="button" id="openRechargeModal">Wallet Recharge</button><button class="primary" type="button" id="workspaceRefreshWallet">Refresh Balance</button><button class="primary" type="button" id="openTransactionHistory">Transaction History</button></div></div>
+<div class="wallet-panel" id="walletPanel" aria-live="polite">
   <div class="wallet-top"><div><span class="eyebrow">ACCOUNT SUMMARY</span><h2>Wallet & Commission</h2><p class="wallet-help">Your valid wallet credit and earned commission are shown separately.</p></div><div class="wallet-actions"><button class="primary" id="refreshWallet" type="button">Refresh Balance & History</button></div></div>
   <div class="wallet-cards"><div class="wallet-card"><small>Available / Valid Wallet Balance</small><strong id="validBalance">₹—</strong><small class="wallet-meta">Last valid recharge: <b id="lastRechargeDate">—</b></small></div><div class="wallet-card"><small>Commission Balance</small><strong id="commissionBalance">₹—</strong><small class="wallet-meta">Commission is separate from spendable wallet credit</small></div></div>
   <div class="wallet-history-head"><h3>Wallet Transaction History</h3><span id="walletUpdated">Login to view your transactions</span></div>
@@ -90,14 +87,6 @@ body{background:#eef3f8;color:var(--portal-ink)}
  <div class="wallet-history-head"><h2>Complete Transaction History</h2><button class="primary" type="button" id="backToWorkspace">Back to Workspace</button></div>
  <div id="transactionHistoryContent"></div>
 </section>
-<section class="panel transaction-history-page" id="commissionSummaryPage" hidden>
- <div class="wallet-history-head"><h2>Commission Summary</h2><button class="primary" type="button" id="backFromCommission">Back to Workspace</button></div>
- <div class="commission-summary-content">
-  <div class="wallet-card"><small>Total Available Commission Balance</small><strong id="commissionPageBalance">₹—</strong></div>
-  <h3>Commission Transaction History</h3>
-  <div class="wallet-table-wrap"><table class="wallet-table"><thead><tr><th>Date & Time</th><th>Transaction</th><th>Details</th><th>Amount</th><th>Status</th></tr></thead><tbody id="commissionHistory"><tr><td colspan="5">Commission history will appear after login.</td></tr></tbody></table></div>
- </div>
-</section>
 </div></div></section>
 <div class="recharge-modal" id="rechargeModal" hidden role="dialog" aria-modal="true" aria-label="Wallet Recharge Application">
  <div class="recharge-modal-card"><div class="recharge-modal-head"><strong>Wallet Recharge Application</strong><button type="button" id="closeRechargeModal">✕</button></div><iframe src="recharge.html" title="Wallet Recharge Application"></iframe></div>
@@ -107,7 +96,7 @@ body{background:#eef3f8;color:var(--portal-ink)}
 
 
 
-<section class="agent-widget" id="serviceAgent" aria-label="NISAR service help assistant">
+<section class="agent-widget" id="serviceAgent" aria-label="NISAR service help assistant"> id="serviceAgent" aria-label="NISAR service help assistant">
   <div class="agent-head"><div><b> NISAR Service Assistant</b><small>Ask about services, documents, fees or application links</small></div><button type="button" id="agentClear" aria-label="Clear chat">Clear</button></div>
   <div class="agent-messages" id="agentMessages" aria-live="polite"><div class="agent-bubble agent-bot">Namaste! I can help you find a service and share basic service information. Please do not send Aadhaar numbers, OTPs, passwords or bank details.</div></div>
   <form class="agent-form" id="agentForm"><input id="agentQuestion" maxlength="240" placeholder="Example: How to apply for PAN card?" autocomplete="off" required><button class="primary" type="submit">Send</button></form>

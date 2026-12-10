@@ -244,15 +244,3 @@ body{background:var(--nds-bg)}
 .recharge-modal-head button{border:0;border-radius:8px;padding:7px 11px;cursor:pointer}
 .recharge-modal-card iframe{border:0;width:100%;height:100%;background:#fff}
 @media(max-width:600px){.recharge-modal{padding:5px}.recharge-modal-card{width:100%;height:95vh;border-radius:10px}}
-
-/* Workspace navigation refinements */
-.sidebar-balance{margin:12px 4px 2px;padding:10px 11px;border-radius:11px;background:#ffffff12;border:1px solid #f0c56a66}
-.sidebar-balance small{display:block;color:#f3d58f;font-size:9px;font-weight:800;letter-spacing:.08em;line-height:1.35}
-.sidebar-balance strong{display:block;color:#fff;font-size:18px;margin-top:5px;font-variant-numeric:tabular-nums}
-.sidebar-action{width:100%;border:0;background:transparent;text-align:left;cursor:pointer;font-family:inherit}
-.sidebar-action:focus-visible{outline:2px solid #f3d58f;outline-offset:2px}
-#servicesPanel #walletPanel[hidden]{display:none!important}
-#commissionSummaryPage .commission-summary-content{display:grid;gap:14px}
-#commissionSummaryPage .wallet-card{max-width:420px}
-#commissionSummaryPage h3{margin:8px 0 0}
-@media(max-width:850px){.sidebar-balance{max-width:260px}.dashboard-sidebar{gap:5px}}

@@ -16,7 +16,24 @@ async function loadWallet(){const b=$('validBalance'),c=$('commissionBalance'),b
 async function loadServices(){try{const d=await request('/api/services');all=d.services||[];render();}catch(e){setMsg('count','Services load nahi hui: '+e.message);}}
 function render(){const q=($('search')?.value||'').toLowerCase(),cat=$('state')?.value||'All India';const list=all.filter(s=>(active==='All'||s.category===active)&&(`${s.name} ${s.category}`).toLowerCase().includes(q));$('count').textContent=`Showing ${list.length} of ${all.length} services • ${cat}`;$('filters').innerHTML=['All',...new Set(all.map(x=>x.category))].map(x=>`<button class="filter ${active===x?'active':''}" data-cat="${esc(x)}" data-original="${esc(x)}">${esc(x==='All'?'All':x)}</button>`).join('');$('filters').querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{active=b.dataset.cat;render();});$('services').innerHTML=list.slice(0,120).map(s=>`<div class="service"><span>${esc(s.icon||'📄')}</span><div><b data-original="${esc(s.name)}">${esc(s.name)}</b><small data-original="${esc(s.category||'')}">${esc(s.category||'')}</small></div><button class="primary apply" data-id="${esc(s.id)}">Apply Now</button></div>`).join('')||'<p>No services found</p>';$('services').querySelectorAll('.apply').forEach(b=>b.onclick=()=>openApply(b.dataset.id));ndsTranslateServiceCards();} 
 const ndsTranslationCache={};
-async function ndsTranslateServiceCards(){const lang=$('language')?.value||'en';const nodes=[...document.querySelectorAll('#services [data-original],#filters [data-original]')];if(lang==='en'){nodes.forEach(n=>n.textContent=n.dataset.original);return;}const missing=[...new Set(nodes.map(n=>n.dataset.original).filter(x=>x&&!ndsTranslationCache[lang+'|'+x]))];for(let i=0;i<missing.length;i+=20){const chunk=missing.slice(i,i+20);try{const r=await fetch(api('/api/translate'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({language:lang,texts:chunk})});if(!r.ok)throw Error('Translation unavailable');const d=await r.json();chunk.forEach((x,j)=>ndsTranslationCache[lang+'|'+x]=d.translations?.[j]||x);}catch(e){/* Keep original service text if the free translation quota is temporarily unavailable. */}}nodes.forEach(n=>{n.textContent=ndsTranslationCache[lang+'|'+n.dataset.original]||n.dataset.original;});}
+const NDS_TRANSLATION_CACHE_KEY='nds_translation_cache_v2';
+let ndsServiceTranslationRun=0;
+function ndsReadPersistentTranslations(){try{return JSON.parse(localStorage.getItem(NDS_TRANSLATION_CACHE_KEY)||'{}')||{};}catch{return {};}}
+function ndsWritePersistentTranslations(cache){try{localStorage.setItem(NDS_TRANSLATION_CACHE_KEY,JSON.stringify(cache));}catch{/* Browser storage may be full; in-memory cache still works. */}}
+async function ndsTranslateTexts(lang,texts,namespace='service'){
+ const unique=[...new Set(texts.map(x=>String(x||'').trim()).filter(Boolean))];
+ const persistent=ndsReadPersistentTranslations(),result={};
+ const cacheKey=x=>namespace+'|'+lang+'|'+x;
+ const missing=[];
+ for(const x of unique){const k=cacheKey(x);if(ndsTranslationCache[k])result[x]=ndsTranslationCache[k];else if(persistent[k]){result[x]=persistent[k];ndsTranslationCache[k]=persistent[k];}else missing.push(x);}
+ const chunks=[];for(let i=0;i<missing.length;i+=30)chunks.push(missing.slice(i,i+30));
+ let next=0;
+ async function worker(){while(next<chunks.length){const chunk=chunks[next++];try{const r=await fetch(api('/api/translate'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({language:lang,texts:chunk})});if(!r.ok)continue;const d=await r.json();chunk.forEach((x,j)=>{const translated=String(d.translations?.[j]||x);result[x]=translated;ndsTranslationCache[cacheKey(x)]=translated;persistent[cacheKey(x)]=translated;});}catch(e){console.warn('NISAR translation request failed:',e.message);}}}
+ await Promise.all(Array.from({length:Math.min(3,chunks.length)},()=>worker()));
+ ndsWritePersistentTranslations(persistent);
+ return result;
+}
+async function ndsTranslateServiceCards(){const run=++ndsServiceTranslationRun,lang=$('language')?.value||'en';const nodes=[...document.querySelectorAll('#services [data-original],#filters [data-original]')];if(lang==='en'){nodes.forEach(n=>n.textContent=n.dataset.original);return;}const originals=nodes.map(n=>n.dataset.original||'');const translations=await ndsTranslateTexts(lang,originals,'service');if(run!==ndsServiceTranslationRun||lang!==($('language')?.value||'en'))return;nodes.forEach(n=>{n.textContent=translations[n.dataset.original]||n.dataset.original;});}
 function feeFor(s){return ['official-directory','official-information'].includes(String(s.linkType||''))?0:30;}
 let chosen=null;
 function openApply(id){chosen=all.find(x=>String(x.id)===String(id));if(!chosen)return;$('applyName').textContent=chosen.name;$('applyCategory').textContent=chosen.category||'';$('applyForm').dataset.id=chosen.id;$('nisarCharge').textContent=feeFor(chosen)===0?'₹0 — directory/information link only; no verified direct service URL':'₹30 (Retailer commission ₹3 / Distributor commission ₹5)';if($('applyPartnerId'))$('applyPartnerId').value=partner?.partnerId||'';$('applyDialog').showModal();}
@@ -133,12 +150,10 @@ async function ndsTranslateDashboardText(){
   nodes.push({node,original});
  }
  if(lang==='en'){nodes.forEach(x=>x.node.nodeValue=x.original);return;}
- const unique=[...new Set(nodes.map(x=>x.original.trim()))],translations={};
- for(let i=0;i<unique.length;i+=20){
-  const chunk=unique.slice(i,i+20);
-  try{const r=await fetch(api('/api/translate'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({language:lang,texts:chunk})});if(!r.ok){console.warn('NISAR language translation failed:',r.status);continue;}const d=await r.json();chunk.forEach((x,j)=>translations[x]=d.translations?.[j]||x);}catch(err){console.warn('NISAR language translation request failed:',err.message);}
- }
- nodes.forEach(x=>{const lead=x.original.match(/^\s*/)?.[0]||'',trail=x.original.match(/\s*$/)?.[0]||'';x.node.nodeValue=lead+(translations[x.original.trim()]||x.original.trim())+trail;});
+ const unique=[...new Set(nodes.map(x=>x.original.trim()))];
+  const translations=await ndsTranslateTexts(lang,unique,'dashboard');
+  if(lang!==($('language')?.value||'en'))return;
+  nodes.forEach(x=>{const lead=x.original.match(/^\s*/)?.[0]||'',trail=x.original.match(/\s*$/)?.[0]||'';x.node.nodeValue=lead+(translations[x.original.trim()]||x.original.trim())+trail;});
 }
 
 function ndsApplyLanguage(){

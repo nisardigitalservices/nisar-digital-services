@@ -1,11 +1,11 @@
 const express=require('express'),cors=require('cors'),crypto=require('crypto'),fs=require('fs'),path=require('path');
 const {Pool}=require('pg');
 const {notifyPartner,notifyApprovedPartners}=require('./whatsapp');
-const catalog=require('./services.json'),app=express();
+const catalog=require('./services.json'),pvcCatalog=require('./pvc-catalog.json'),app=express();
 app.use(cors());app.use(express.json({limit:'1mb'}));
 if(!process.env.DATABASE_URL) console.warn('WARNING: DATABASE_URL missing; API will not start.');
 const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_URL?{rejectUnauthorized:false}:false,max:5,idleTimeoutMillis:30000,connectionTimeoutMillis:15000});
-const defaults={partners:[],wallet:{requests:[],wallets:{},commissionBalances:{},history:[]},services:[],resets:[],catalog:[],emailOtps:[]};
+const defaults={partners:[],wallet:{requests:[],wallets:{},commissionBalances:{},history:[],pvcFormFeesPaid:{}},services:[],resets:[],catalog:[],emailOtps:[],pvcOrders:[]};
 // Import old JSON data only when a database key does not exist. Existing Neon data is never overwritten.
 function readLegacy(file,fallback){
  const candidates=[process.env.DATA_DIR?path.join(process.env.DATA_DIR,file):null,path.join(__dirname,file)].filter(Boolean);
@@ -32,7 +32,7 @@ async function initDb(){
 }
 async function getState(k){const r=await pool.query('SELECT state_value FROM nds_app_state WHERE state_key=$1',[k]);return r.rows[0]?.state_value??defaults[k]}
 async function updateState(k,fn){const c=await pool.connect();try{await c.query('BEGIN');const r=await c.query('SELECT state_value FROM nds_app_state WHERE state_key=$1 FOR UPDATE',[k]);const v=fn(r.rows[0]?.state_value??defaults[k]);await c.query('UPDATE nds_app_state SET state_value=$2::jsonb,updated_at=NOW() WHERE state_key=$1',[k,JSON.stringify(v)]);await c.query('COMMIT');return v}catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}}
-const getPartners=()=>getState('partners'),getWallet=()=>getState('wallet'),getServices=()=>getState('services'),getResets=()=>getState('resets');
+const getPartners=()=>getState('partners'),getWallet=()=>getState('wallet'),getServices=()=>getState('services'),getResets=()=>getState('resets'),getPvcOrders=()=>getState('pvcOrders');
 async function getCatalog(){
   // Keep database-added services, and restore any missing entries from the bundled
   // 2,509-service catalogue. This prevents an empty/partial DB catalogue from
@@ -269,6 +269,59 @@ app.post('/api/recharge/submit',partnerAuth,async(q,s)=>{let b=q.body||{},amount
 app.get('/api/admin/recharges',admin,async(q,s)=>s.json({requests:(await getWallet()).requests.filter(x=>x.status==='Pending')}));
 app.post('/api/admin/recharges/:id/:action',admin,async(q,s)=>{let status='';await updateState('wallet',d=>{let x=d.requests.find(v=>v.id===q.params.id);if(!x){status='missing';return d}if(x.status!=='Pending'){status='processed';return d}if(!['approve','reject'].includes(q.params.action)){status='invalid';return d}x.status=q.params.action==='approve'?'Approved':'Rejected';if(x.status==='Approved'){d.wallets[x.mobile]=(d.wallets[x.mobile]||0)+x.amount;d.history.push({id:x.id,mobile:x.mobile,partnerId:x.partnerId||'',amount:x.amount,type:'Wallet Recharge',serviceName:'Approved wallet top-up',status:'Credited',createdAt:new Date().toISOString()})}status='ok';return d});if(status==='missing')return s.status(404).json({message:'Request not found'});if(status==='processed')return s.status(409).json({message:'Already processed'});if(status==='invalid')return s.status(404).end();if(q.params.action==='approve'){const d=await getWallet();const recharge=d.requests.find(x=>x.id===q.params.id);const wa=await notifyPartner(recharge?.mobile,'RECHARGE APPROVED',`Your recharge of Rs. ${Number(recharge?.amount||0).toFixed(2)} has been approved and credited to your NISAR wallet. Partner ID: ${recharge?.partnerId||'—'}.`);return s.json({message:'Approved and wallet credited. WhatsApp notification: '+(wa.sent?'sent':(wa.reason||'not configured'))+'.'})}s.json({message:'Recharge rejected.'})});
 app.post('/api/service-requests',partnerAuth,async(q,s)=>{let b=q.body||{},name=String(b.name||'').trim(),mobile=String(b.mobile||'');if(name.length<2||! /^\d{10}$/.test(mobile)||!b.serviceId)return s.status(400).json({message:'Enter customer name, valid mobile and service.'});let service=(await getCatalog()).find(x=>String(x.id)===String(b.serviceId));if(!service)return s.status(404).json({message:'Service not found in catalogue.'});let charge=feeFor(service),commission=commissionFor(q.partner.role,charge),m=q.partner.mobile,idem=String(q.get('idempotency-key')||'').trim(),url=officialUrl(service),reference='NDS-SRV-'+Date.now(),status='';let result;const c=await pool.connect();try{await c.query('BEGIN');let wr=await c.query("SELECT state_value FROM nds_app_state WHERE state_key='wallet' FOR UPDATE"),d=wr.rows[0].state_value;let sr=await c.query("SELECT state_value FROM nds_app_state WHERE state_key='services' FOR UPDATE"),records=sr.rows[0].state_value;if(idem){let prior=records.find(x=>x.partnerId===q.partner.partnerId&&x.idempotencyKey===idem);if(prior){await c.query('ROLLBACK');return s.json({message:'This service request was already charged.',reference:prior.reference,officialUrl:prior.officialUrl,balance:d.wallets[m]||0})}}let balance=d.wallets[m]||0;if(balance<charge){await c.query('ROLLBACK');return s.status(402).json({message:`Insufficient wallet balance. Required portal service charge ₹${charge}; current balance ₹${balance}. Please recharge.`})}d.wallets[m]=balance-charge+commission;if(commission>0){d.commissionBalances=d.commissionBalances||{};d.commissionBalances[m]=(d.commissionBalances[m]||0)+commission;}d.history.push({id:'SRV'+Date.now(),mobile:m,partnerId:q.partner.partnerId,amount:-charge,type:'Service application',status:'Service charge deducted',serviceName:service.name,reference,createdAt:new Date().toISOString()});if(commission>0)d.history.push({id:'COM'+Date.now(),mobile:m,partnerId:q.partner.partnerId,amount:commission,type:'Service commission credited to wallet',status:'Credited to Valid Wallet Balance immediately',serviceName:service.name,reference,createdAt:new Date().toISOString()});records.push({reference,partnerId:q.partner.partnerId,customerName:name,customerMobile:mobile,customerState:String(b.customerState||''),customerCity:String(b.customerCity||''),customerDistrict:String(b.customerDistrict||''),customerEmail:String(b.customerEmail||''),serviceId:service.id,serviceName:service.name,portalServiceCharge:charge,commissionEarned:commission,partnerRole:q.partner.role,governmentFee:Number(b.governmentFee)||0,officialUrl:url,officialLinkLabel:service.officialLinkLabel||'Open service portal',linkType:service.linkType||'official-directory',status:'Charged; user must complete on official portal',idempotencyKey:idem,createdAt:new Date().toISOString()});await c.query("UPDATE nds_app_state SET state_value=$1::jsonb,updated_at=NOW() WHERE state_key='wallet'",[JSON.stringify(d)]);await c.query("UPDATE nds_app_state SET state_value=$1::jsonb,updated_at=NOW() WHERE state_key='services'",[JSON.stringify(records)]);await c.query('COMMIT');result={balance:d.wallets[m],commissionBalance:commissionBalanceFor(d,m)}}catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}s.status(201).json({message:charge>0?`₹${charge} deducted and ₹${commission} ${q.partner.role} commission immediately credited to your Valid Wallet Balance. Continue on the linked portal.`:'No direct service URL was verified for this catalogue item. Open the official government directory free of charge; no wallet deduction or commission was applied.',reference,officialUrl:url,officialLinkLabel:service.officialLinkLabel||'Open service portal',balance:result.balance,commissionBalance:result.commissionBalance})});
+
+// PVC delivery module; uses the existing partner authentication and PostgreSQL state store.
+app.get('/api/pvc/catalog',partnerAuth,async(q,s)=>s.json({categories:pvcCatalog}));
+app.post('/api/pvc/activate',partnerAuth,async(q,s)=>{
+ const mobile=q.partner.mobile,partnerId=q.partner.partnerId,fee=200;let alreadyPaid=false,insufficient=false,balance=0;
+ await updateState('wallet',d=>{d.pvcFormFeesPaid=d.pvcFormFeesPaid||{};balance=Number(d.wallets[mobile]||0);if(d.pvcFormFeesPaid[partnerId]){alreadyPaid=true;return d;}if(balance<fee){insufficient=true;return d;}d.wallets[mobile]=balance-fee;d.pvcFormFeesPaid[partnerId]=new Date().toISOString();d.history.push({id:'PVCFEE'+Date.now(),mobile,partnerId,amount:-fee,type:'PVC Delivery one-time form activation',serviceName:'ALL PVC CARD DELIVERY',status:'₹200 one-time form fee deducted',createdAt:new Date().toISOString()});balance=d.wallets[mobile];return d;});
+ if(insufficient)return s.status(402).json({message:'Insufficient wallet balance. ₹200 is required for one-time PVC form activation.',required:200,balance});
+ s.json({activated:true,alreadyPaid,balance,message:alreadyPaid?'PVC form access is already activated. No additional form fee was charged.':'PVC form activated. ₹200 one-time fee deducted.'});
+});
+app.post('/api/pvc/orders',partnerAuth,async(q,s)=>{
+ const b=q.body||{},name=String(b.customerName||'').trim(),mobile=String(b.customerMobile||'').trim(),card=String(b.cardName||'').trim(),category=String(b.category||'').trim(),state=String(b.state||'').trim(),district=String(b.district||'').trim();
+ if(name.length<2||!/^\d{10}$/.test(mobile)||!card||!state||!district||!String(b.village||'').trim()||!String(b.postOffice||'').trim()||!String(b.mandal||'').trim())return s.status(400).json({message:'Please complete customer name, mobile, card, village, post office, mandal, state and district.'});
+ const allowed=pvcCatalog.some(c=>c.category===category&&c.cards.includes(card));
+ if(card!=='OTHER PVC CARD'&&!allowed)return s.status(400).json({message:'Please select a PVC card from the approved list.'});
+ if(card==='OTHER PVC CARD'&&String(b.otherCardName||'').trim().length<3)return s.status(400).json({message:'Enter the name of the required other PVC card.'});
+ const last4=String(b.aadhaarLast4||'').replace(/\D/g,'');if(last4.length!==4)return s.status(400).json({message:'Enter only the last four digits of Aadhaar. Do not submit a full Aadhaar number.'});
+ const qty=Math.max(1,Math.min(100,Number(b.quantity)||1)),amount=300*qty,commission=2*qty,m=String(q.partner.mobile),reference='NDS-PVC-'+Date.now()+'-'+crypto.randomBytes(2).toString('hex').toUpperCase();
+ let order,balance=0,commissionBalance=0;const c=await pool.connect();
+ try{
+  await c.query('BEGIN');
+  const wr=await c.query("SELECT state_value FROM nds_app_state WHERE state_key='wallet' FOR UPDATE"),wallet=wr.rows[0]?.state_value||defaults.wallet;
+  if(!(wallet.pvcFormFeesPaid||{})[q.partner.partnerId]){await c.query('ROLLBACK');return s.status(403).json({message:'Activate ALL PVC CARD DELIVERY first. The one-time ₹200 form fee has not been paid.'});}
+  const current=Number(wallet.wallets[m]||0);if(current<amount){await c.query('ROLLBACK');return s.status(402).json({message:`Insufficient wallet balance. ₹${amount} is required for this PVC card order.`,required:amount,balance:current});}
+  wallet.wallets[m]=current-amount;wallet.commissionBalances=wallet.commissionBalances||{};wallet.commissionBalances[m]=Number(wallet.commissionBalances[m]||0)+commission;
+  const serviceName=card==='OTHER PVC CARD'?String(b.otherCardName).trim():card;
+  wallet.history.push({id:'PVC'+Date.now(),mobile:m,partnerId:q.partner.partnerId,amount:-amount,type:'PVC card order',serviceName,reference,status:'PVC order payment deducted',createdAt:new Date().toISOString()});
+  wallet.history.push({id:'PVCCOM'+Date.now(),mobile:m,partnerId:q.partner.partnerId,amount:commission,type:'PVC order commission credited',serviceName,reference,status:'₹2 per card credited to Commission Balance',createdAt:new Date().toISOString()});
+  const or=await c.query("SELECT state_value FROM nds_app_state WHERE state_key='pvcOrders' FOR UPDATE"),orders=or.rows[0]?.state_value||[];
+  order={reference,partnerId:q.partner.partnerId,partnerRole:q.partner.role,partnerMobile:m,customerName:name,fatherOrHusbandName:String(b.fatherOrHusbandName||'').trim(),customerMobile:mobile,aadhaarLast4:last4,cardName:card,otherCardName:String(b.otherCardName||'').trim(),category,village:String(b.village).trim(),postOffice:String(b.postOffice).trim(),mandal:String(b.mandal).trim(),state,district,pinCode:String(b.pinCode||'').trim(),quantity:qty,amount,commission,status:'Pending',createdAt:new Date().toISOString()};
+  orders.push(order);await c.query("UPDATE nds_app_state SET state_value=$1::jsonb,updated_at=NOW() WHERE state_key='wallet'",[JSON.stringify(wallet)]);await c.query("UPDATE nds_app_state SET state_value=$1::jsonb,updated_at=NOW() WHERE state_key='pvcOrders'",[JSON.stringify(orders)]);await c.query('COMMIT');balance=wallet.wallets[m];commissionBalance=Number(wallet.commissionBalances[m]||0);
+ }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+ s.status(201).json({message:'PVC card order placed successfully.',reference,amount:order.amount,commission:order.commission,balance,commissionBalance,status:order.status});
+});
+app.get('/api/pvc/my-orders',partnerAuth,async(q,s)=>{const orders=await getPvcOrders();s.json({orders:orders.filter(x=>x.partnerId===q.partner.partnerId).slice(-100).reverse()});});
+app.get('/api/admin/pvc-orders',admin,async(q,s)=>s.json({orders:(await getPvcOrders()).slice(-500).reverse()}));
+app.post('/api/admin/pvc-orders/:reference/status',admin,async(q,s)=>{
+ const b=q.body||{},status=String(b.status||'');
+ if(!['Pending','Processing','Dispatched','Delivered','Cancelled'].includes(status))return s.status(400).json({message:'Invalid PVC order status.'});
+ const carrier=String(b.carrier||'').trim().slice(0,60),trackingNumber=String(b.trackingNumber||'').trim().slice(0,100),trackingUrl=String(b.trackingUrl||'').trim().slice(0,500),note=String(b.note||'').trim().slice(0,240),expectedDelivery=String(b.expectedDelivery||'').trim().slice(0,30);
+ if(trackingUrl&&!/^https:\/\//i.test(trackingUrl))return s.status(400).json({message:'Tracking URL must start with https://'});
+ let found=false;const now=new Date().toISOString();
+ await updateState('pvcOrders',orders=>{
+  const order=orders.find(x=>x.reference===q.params.reference);if(!order)return orders;
+  const changed=order.status!==status||order.carrier!==carrier||order.trackingNumber!==trackingNumber||order.trackingUrl!==trackingUrl||order.note!==note||order.expectedDelivery!==expectedDelivery;
+  order.status=status;order.carrier=carrier;order.trackingNumber=trackingNumber;order.trackingUrl=trackingUrl;order.note=note;order.expectedDelivery=expectedDelivery;order.updatedAt=now;
+  order.trackingHistory=Array.isArray(order.trackingHistory)?order.trackingHistory:[];
+  if(changed)order.trackingHistory.push({status,carrier,trackingNumber,trackingUrl,note,expectedDelivery,updatedAt:now});
+  found=true;return orders;
+ });
+ if(!found)return s.status(404).json({message:'PVC order not found.'});
+ s.json({message:'PVC delivery tracking updated.',status,carrier,trackingNumber,trackingUrl,expectedDelivery});
+});
+
 app.get('/api/admin/service-requests',admin,async(q,s)=>s.json({requests:(await getServices()).slice(-100).reverse()}));
 app.post('/api/admin/services',admin,async(q,s)=>{
  const b=q.body||{},name=String(b.name||'').trim(),category=String(b.category||'').trim();

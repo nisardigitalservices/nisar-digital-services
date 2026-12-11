@@ -1,47 +1,35 @@
 const API_BASE='https://nisar-digital-services-api.onrender.com';
 const states=['All India','Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Andaman and Nicobar Islands','Chandigarh','Dadra and Nagar Haveli and Daman and Diu','Delhi','Jammu and Kashmir','Ladakh','Lakshadweep','Puducherry'];
-const DISTRICT_DATA_URL='https://raw.githubusercontent.com/KTBsomen/Indian-state-district-json/refs/heads/main/india-states-districts-latest.json';
+const DISTRICT_DATA_URL='https://raw.githubusercontent.com/CodingMation/indian-states-districts/main/data/india_states_districts.min.json';
 let districtDataset=null, districtDatasetPromise=null;
-const districtSelectRuns=new Map();
 const normalizeGeoName=v=>String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/&/g,'and').replace(/[^a-z0-9]/g,'');
 function districtNamesForState(state){
- if(!Array.isArray(districtDataset)||!state)return [];
- const aliases={
-  andamanandnicobarislands:['andamanandnicobar','andamanandnicobarislands'],
-  dadraandnagarhavelianddamananddiu:['dadranagarhavelianddamananddiu','dadranagarhaveli','damananddiu'],
-  delhi:['delhi','nctofdelhi'],
-  jammuandkashmir:['jammuandkashmir','jandk'],
-  puducherry:['puducherry','pondicherry']
+ if(!districtDataset||!state)return [];
+ const target=normalizeGeoName(state), aliases={andamanandnicobarislands:['andamanandnicobar','andamanandnicobarislands'],dadraandnagarhavelianddamananddiu:['dadranagarhaveli','dadranagarhavelianddamananddiu'],delhi:['nctofdelhi','delhi'],jammuandkashmir:['jammuandkashmir','jandk'],puducherry:['pondicherry','puducherry']};
+ const keys=[target,...(aliases[target]||[])]; let found=[];
+ const getName=o=>typeof o==='string'?o:(o&&typeof o==='object'?(o.name||o.state||o.stateName||o.district||o.districtName||o.en||o.english||''):'');
+ const getList=o=>{if(!o||typeof o!=='object')return null;for(const k of ['districts','district','children','items','data'])if(Array.isArray(o[k]))return o[k];return null;};
+ const visit=(node)=>{if(!node)return;if(Array.isArray(node)){node.forEach(visit);return;}if(typeof node!=='object')return;
+  const nm=normalizeGeoName(node.name||node.state||node.stateName||node.state_name||''); const list=getList(node);
+  if(keys.includes(nm)&&list){found=list.map(getName).filter(Boolean);return;}
+  for(const [k,v] of Object.entries(node)){if(typeof v==='object')visit(v);}
  };
- const target=normalizeGeoName(state),keys=[target,...(aliases[target]||[])];
- const row=districtDataset.find(x=>x&&keys.includes(normalizeGeoName(x.state||x.stateName||x.name)));
- if(!row||!Array.isArray(row.districts))return [];
- return [...new Set(row.districts.map(x=>String(x||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'en'));
+ visit(districtDataset);
+ if(!found.length&&Array.isArray(districtDataset)){
+  found=districtDataset.filter(x=>keys.includes(normalizeGeoName(x.state||x.stateName||x.state_name||x.parent?.name))).map(getName).filter(Boolean);
+ }
+ return [...new Set(found)].sort((a,b)=>a.localeCompare(b,'en'));
 }
 async function loadDistrictDataset(){
  if(districtDataset)return districtDataset;
- if(!districtDatasetPromise)districtDatasetPromise=fetch(DISTRICT_DATA_URL,{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('District list could not be loaded');return r.json();}).then(d=>{if(!Array.isArray(d))throw Error('District data format is invalid');districtDataset=d;return d;}).catch(e=>{districtDatasetPromise=null;console.warn('NISAR district data:',e.message);throw e;});
+ if(!districtDatasetPromise)districtDatasetPromise=fetch(DISTRICT_DATA_URL,{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('District list could not be loaded');return r.json();}).then(d=>(districtDataset=d,d)).catch(e=>{districtDatasetPromise=null;console.warn('NISAR district data:',e.message);throw e;});
  return districtDatasetPromise;
 }
 async function populateDistrictSelect(selectId,stateValue){
- const select=$(selectId);if(!select)return;
- const run=(districtSelectRuns.get(selectId)||0)+1;districtSelectRuns.set(selectId,run);
- select.replaceChildren(new Option(stateValue?'Loading districts…':'Select state first',''));select.disabled=true;select.title='';
+ const select=$(selectId);if(!select)return;select.replaceChildren(new Option(stateValue?'Loading districts…':'Select state first',''));select.disabled=true;
  if(!stateValue)return;
- try{
-  await loadDistrictDataset();
-  if(districtSelectRuns.get(selectId)!==run)return;
-  const names=districtNamesForState(stateValue);
-  select.replaceChildren(new Option(names.length?'Select district':'District list unavailable',''));
-  names.forEach(n=>select.add(new Option(n,n)));
-  select.disabled=!names.length;
-  if(!names.length)select.title='No district records found for '+stateValue+'. Please contact support.';
- }catch(e){
-  if(districtSelectRuns.get(selectId)!==run)return;
-  select.replaceChildren(new Option('Could not load districts — refresh and retry',''));
-  select.disabled=true;
-  select.title='District list could not be loaded. Check the internet connection and refresh.';
- }
+ try{await loadDistrictDataset();const names=districtNamesForState(stateValue);select.replaceChildren(new Option(names.length?'Select district':'District list unavailable',''));names.forEach(n=>select.add(new Option(n,n)));select.disabled=!names.length;if(!names.length)select.title='Please retry after refreshing the page.';}
+ catch{select.replaceChildren(new Option('Could not load districts — retry',''));select.disabled=true;}
 }
 
 const $=id=>document.getElementById(id); const api=p=>API_BASE+p;
@@ -87,6 +75,80 @@ async function ndsTranslateServiceCards(){
 function feeFor(s){return ['official-directory','official-information'].includes(String(s.linkType||''))?0:30;}
 let chosen=null;
 function openApply(id){chosen=all.find(x=>String(x.id)===String(id));if(!chosen)return;const selectedLanguage=$('language')?.value||'en';$('applyName').textContent=selectedLanguage==='en'?chosen.name:(ndsTranslationCache['service|'+selectedLanguage+'|'+String(chosen.name||'').trim()]||chosen.name);$('applyCategory').textContent=selectedLanguage==='en'?(chosen.category||''):(ndsTranslationCache['service|'+selectedLanguage+'|'+String(chosen.category||'').trim()]||chosen.category||'');if(selectedLanguage!=='en'){ndsTranslateTexts(selectedLanguage,[chosen.name,chosen.category||''],'service').then(t=>{if(chosen&&String(chosen.id)===String(id)&&($('language')?.value||'en')===selectedLanguage){$('applyName').textContent=t[chosen.name]||chosen.name;$('applyCategory').textContent=t[chosen.category||'']||chosen.category||'';}});}$('applyForm').dataset.id=chosen.id;$('nisarCharge').textContent=feeFor(chosen)===0?'₹0 — directory/information link only; no verified direct service URL':'₹30 (Retailer commission ₹3 / Distributor commission ₹5)';if($('applyPartnerId'))$('applyPartnerId').value=partner?.partnerId||'';$('applyDialog').showModal();}
+
+// ALL PVC CARD DELIVERY module
+let pvcCategories=[],pvcActiveCategory='',pvcSelectedCard=null;
+function showPvcWorkspace(){
+ $('pvcIntroDialog')?.close();$('pvcWorkspace').hidden=false;$('pvcEntryCard').hidden=true;$('serviceDirectory').hidden=true;
+ $('transactionHistoryPage').hidden=true;$('commissionSummaryPage').hidden=true;
+ $('pvcWorkspace').scrollIntoView({behavior:'smooth',block:'start'});
+ loadPvcOrders();
+}
+async function loadPvcCatalog(){
+ try{
+  const d=await request('/api/pvc/catalog');pvcCategories=Array.isArray(d.categories)?d.categories:[];
+  if(!pvcActiveCategory)pvcActiveCategory=pvcCategories[0]?.category||'';
+  renderPvcCatalog();
+ }catch(e){$('pvcCardGrid').textContent='PVC card list could not be loaded: '+e.message;}
+}
+function renderPvcCatalog(){
+ const tabs=$('pvcCategoryTabs'),grid=$('pvcCardGrid');if(!tabs||!grid)return;
+ tabs.innerHTML=pvcCategories.map(c=>`<button type="button" class="pvc-category-tab ${c.category===pvcActiveCategory?'active':''}" data-pvc-category="${esc(c.category)}">${esc(c.category)}</button>`).join('');
+ tabs.querySelectorAll('[data-pvc-category]').forEach(b=>b.addEventListener('click',()=>{pvcActiveCategory=b.dataset.pvcCategory;renderPvcCatalog();}));
+ const cat=pvcCategories.find(c=>c.category===pvcActiveCategory);
+ grid.innerHTML=(cat?.cards||[]).map(card=>`<button type="button" class="pvc-card-choice" data-pvc-card="${esc(card)}"><span>▣</span><b>${esc(card)}</b><small>₹300 • Order PVC card</small></button>`).join('')+
+ `<button type="button" class="pvc-card-choice pvc-other-card" data-pvc-card="OTHER PVC CARD"><span>＋</span><b>OTHER PVC CARD</b><small>Request another PVC card</small></button>`;
+ grid.querySelectorAll('[data-pvc-card]').forEach(b=>b.addEventListener('click',()=>openPvcOrder(b.dataset.pvcCard,pvcActiveCategory)));
+}
+function openPvcOrder(card,category){
+ pvcSelectedCard=card;$('pvcOrderForm').reset();
+ $('pvcSelectedCardTitle').textContent=card==='OTHER PVC CARD'?'Other PVC Card Order':card;
+ $('pvcSelectedCategory').textContent=category||'Other PVC Card';
+ $('otherPvcNameWrap').hidden=card!=='OTHER PVC CARD';
+ $('pvcOrderForm').elements.quantity.value='1';
+ $('pvcOrderForm').elements.cardName && ($('pvcOrderForm').elements.cardName.value=card);
+ $('pvcOrderMessage').textContent='';
+ $('pvcState').replaceChildren(new Option('Select state',''));
+ states.filter(x=>x!=='All India').forEach(x=>$('pvcState').add(new Option(x,x)));
+ $('pvcDistrict').replaceChildren(new Option('Select state first',''));$('pvcDistrict').disabled=true;
+ $('pvcOrderDialog').showModal();
+}
+async function loadPvcOrders(){
+ const body=$('pvcOrdersBody');if(!body||!token)return;
+ try{const d=await request('/api/pvc/my-orders');const rows=d.orders||[];
+  body.innerHTML=rows.length?rows.map(o=>{
+   const trackUrl=/^https:\/\//i.test(String(o.trackingUrl||''))?String(o.trackingUrl):'';
+   const history=Array.isArray(o.trackingHistory)?o.trackingHistory:[];
+   const last=history.length?history[history.length-1]:null;
+   const lastUpdate=last?.updatedAt||o.updatedAt||o.createdAt;
+   const trackCell=o.trackingNumber?`${esc(o.trackingNumber)}${trackUrl?`<small><a href="${esc(trackUrl)}" target="_blank" rel="noopener noreferrer">Track Shipment ↗</a></small>`:''}`:'Not shipped yet';
+   const timeline=history.length?`<details><summary>${history.length} tracking update(s)</summary>${history.slice().reverse().map(h=>`<small><b>${esc(h.status||'Update')}</b> — ${h.updatedAt?esc(new Date(h.updatedAt).toLocaleString('en-IN')):''}${h.carrier?` • ${esc(h.carrier)}`:''}${h.note?`<br>${esc(h.note)}`:''}</small>`).join('')}</details>`:'';
+   return `<tr><td>${esc(o.reference)}</td><td>${esc(o.customerName)}<small>${esc(o.customerMobile)}</small></td><td>${esc(o.cardName==='OTHER PVC CARD'?o.otherCardName:o.cardName)}</td><td>₹${Number(o.amount||0).toLocaleString('en-IN')}</td><td><b>${esc(o.status||'Pending')}</b>${o.note?`<small>${esc(o.note)}</small>`:''}${timeline}</td><td>${esc(o.carrier||'—')}</td><td>${trackCell}</td><td>${esc(o.expectedDelivery||'Not provided')}</td><td>${lastUpdate?esc(new Date(lastUpdate).toLocaleString('en-IN')):'—'}</td></tr>`;
+  }).join(''):'<tr><td colspan="9">No PVC orders yet.</td></tr>';
+ }catch(e){body.innerHTML=`<tr><td colspan="9">${esc(e.message)}</td></tr>`;}
+}
+$('openPvcIntro')?.addEventListener('click',()=>{$('pvcActivationMessage').textContent='';$('pvcIntroDialog').showModal();});
+$('closePvcIntro')?.addEventListener('click',()=>$('pvcIntroDialog').close());
+$('continuePvcActivation')?.addEventListener('click',async()=>{
+ const btn=$('continuePvcActivation');btn.disabled=true;$('pvcActivationMessage').textContent='Checking wallet and activating PVC access…';
+ try{const d=await request('/api/pvc/activate',{method:'POST',body:JSON.stringify({})});$('pvcActivationMessage').textContent=d.message;await loadWallet();await loadPvcCatalog();setTimeout(showPvcWorkspace,350);}
+ catch(e){$('pvcActivationMessage').textContent=e.message;}
+ finally{btn.disabled=false;}
+});
+$('pvcBackToServices')?.addEventListener('click',()=>{$('pvcWorkspace').hidden=true;$('pvcEntryCard').hidden=false;$('serviceDirectory').hidden=false;$('serviceDirectory').scrollIntoView({behavior:'smooth',block:'start'});});
+$('closePvcOrder')?.addEventListener('click',()=>$('pvcOrderDialog').close());
+$('pvcState')?.addEventListener('change',e=>populateDistrictSelect('pvcDistrict',e.target.value));
+$('refreshPvcOrders')?.addEventListener('click',loadPvcOrders);
+$('pvcOrderForm')?.addEventListener('submit',async e=>{
+ e.preventDefault();const form=e.currentTarget,data=Object.fromEntries(new FormData(form));
+ data.cardName=pvcSelectedCard;data.category=pvcSelectedCard==='OTHER PVC CARD'?'Other PVC Card':pvcActiveCategory;
+ const qty=Math.max(1,Number(data.quantity)||1),btn=$('submitPvcOrder');btn.disabled=true;btn.textContent=`Pay ₹${300*qty} & Place PVC Order`;
+ try{const d=await request('/api/pvc/orders',{method:'POST',body:JSON.stringify(data)});$('pvcOrderMessage').textContent=`${d.message} Order: ${d.reference}. Amount: ₹${d.amount}. Commission credited: ₹${d.commission}.`;await loadWallet();await loadPvcOrders();btn.textContent='Order Placed';}
+ catch(err){$('pvcOrderMessage').textContent=err.message;btn.textContent=`Pay ₹${300*qty} & Place PVC Order`;}
+ finally{btn.disabled=false;}
+});
+$('pvcOrderForm')?.elements.quantity?.addEventListener('input',e=>{const qty=Math.max(1,Number(e.target.value)||1);$('submitPvcOrder').textContent=`Pay ₹${300*qty} & Place PVC Order`;});
+
 function addAgentMessage(text,who='bot',html=false){const box=$('agentMessages');if(!box)return;const item=document.createElement('div');item.className='agent-bubble '+(who==='user'?'agent-user':'agent-bot');if(html)item.innerHTML=text;else item.textContent=text;box.appendChild(item);box.scrollTop=box.scrollHeight;}
 async function askAgent(question){const q=String(question||'').trim();if(!q)return;addAgentMessage(q,'user');const send=$('agentForm')?.querySelector('button');if(send)send.disabled=true;try{const response=await fetch(api('/api/assistant/ask'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,language:$('language')?.value||'en'})});const d=await response.json().catch(()=>({}));if(!response.ok)throw Error(d.message||'Assistant temporarily unavailable');addAgentMessage(esc(d.answer||'Please try asking about the service by its exact name and state.')+(d.services?.length?'<div class="agent-results">'+d.services.map(x=>`<div><b>${esc(x.name)}</b><small>${esc(x.category||'Government service')}</small></div>`).join('')+'</div>':''),'bot',true);}catch(e){const lang=$('language')?.value||'en';const fallback={en:'The service assistant is temporarily unavailable. Please try again in a moment. Your question has not been submitted anywhere.',hi:'सेवा सहायक अभी अस्थायी रूप से उपलब्ध नहीं है। कृपया थोड़ी देर बाद फिर से पूछें। आपका सवाल कहीं जमा नहीं किया गया है।',te:'సేవా సహాయకుడు ప్రస్తుతం తాత్కాలికంగా అందుబాటులో లేరు. దయచేసి కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి. మీ ప్రశ్న ఎక్కడా సమర్పించబడలేదు.',ur:'سروس اسسٹنٹ فی الحال عارضی طور پر دستیاب نہیں ہے۔ براہ کرم کچھ دیر بعد دوبارہ کوشش کریں۔ آپ کا سوال کہیں جمع نہیں کیا گیا۔',ml:'സേവന സഹായി ഇപ്പോൾ താൽക്കാലികമായി ലഭ്യമല്ല. ദയവായി കുറച്ച് കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കുക. നിങ്ങളുടെ ചോദ്യം എവിടെയും സമർപ്പിച്ചിട്ടില്ല.',ta:'சேவை உதவியாளர் தற்காலிகமாக கிடைக்கவில்லை. சிறிது நேரம் கழித்து மீண்டும் முயற்சிக்கவும். உங்கள் கேள்வி எங்கும் சமர்ப்பிக்கப்படவில்லை.',kn:'ಸೇವಾ ಸಹಾಯಕರು ತಾತ್ಕಾಲಿಕವಾಗಿ ಲಭ್ಯವಿಲ್ಲ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಎಲ್ಲಿಯೂ ಸಲ್ಲಿಸಲಾಗಿಲ್ಲ.',mr:'सेवा सहाय्यक सध्या तात्पुरता उपलब्ध नाही. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा. तुमचा प्रश्न कुठेही सबमिट केलेला नाही.',bn:'সেবা সহায়ক সাময়িকভাবে উপলব্ধ নয়। অনুগ্রহ করে কিছুক্ষণ পরে আবার চেষ্টা করুন। আপনার প্রশ্ন কোথাও জমা দেওয়া হয়নি।',pa:'ਸੇਵਾ ਸਹਾਇਕ ਇਸ ਵੇਲੇ ਅਸਥਾਈ ਤੌਰ ਤੇ ਉਪਲਬਧ ਨਹੀਂ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਕੁਝ ਸਮੇਂ ਬਾਅਦ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ। ਤੁਹਾਡਾ ਸਵਾਲ ਕਿਤੇ ਵੀ ਜਮ੍ਹਾਂ ਨਹੀਂ ਕੀਤਾ ਗਿਆ।'};addAgentMessage(fallback[lang]||fallback.en,'bot');}finally{if(send)send.disabled=false;}}
 async function init(){states.forEach(s=>{if($('state'))$('state').add(new Option(s,s));if($('partnerState')&&s!=='All India')$('partnerState').add(new Option(s,s));if($('customerState')&&s!=='All India')$('customerState').add(new Option(s,s));});$('partnerState')?.addEventListener('change',e=>populateDistrictSelect('partnerDistrict',e.target.value));$('customerState')?.addEventListener('change',e=>populateDistrictSelect('customerDistrict',e.target.value));if($('search'))$('search').oninput=render;if($('state'))$('state').onchange=render;$('refreshWallet')?.addEventListener('click',loadWallet);
@@ -96,7 +158,7 @@ $('closeRechargeModal')?.addEventListener('click',()=>{if(rechargeModal)recharge
 rechargeModal?.addEventListener('click',e=>{if(e.target===rechargeModal)rechargeModal.hidden=true;});
 $('workspaceRefreshWallet')?.addEventListener('click',loadWallet);
 function showWorkspaceView(view){
- const pages=['serviceDirectory','transactionHistoryPage','commissionSummaryPage'];
+ const pages=['serviceDirectory','transactionHistoryPage','commissionSummaryPage','pvcWorkspace'];
  pages.forEach(id=>{const el=$(id);if(el)el.hidden=(id!==view);});
  if(view==='transactionHistoryPage'){
   const wallet=$('walletPanel'),content=$('transactionHistoryContent');

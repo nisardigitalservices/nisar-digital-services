@@ -1,0 +1,72 @@
+[
+  {
+    "category": "Identity & Government ID Cards",
+    "cards": [
+      "Aadhaar Card (e-Aadhaar)",
+      "PAN Card (NSDL / UTIITSL e-PAN)",
+      "Voter ID Card (Digital EPIC Card)",
+      "Driving Licence (DL Smart Card)",
+      "Vehicle Registration Certificate (RC Smart Card)",
+      "e-Shram Card (NDUW)",
+      "UDID Card (Unique Disability ID)",
+      "Senior Citizen ID Card",
+      "Ex-Servicemen (ECHS) Card",
+      "ESIC Pehchan Card",
+      "EPFO UAN Card"
+    ]
+  },
+  {
+    "category": "Health & Insurance Cards",
+    "cards": [
+      "Ayushman Bharat Card (PM-JAY Golden Card)",
+      "ABHA Health ID Card (Ayushman Bharat Health Account)",
+      "Dr. NTR Vaidya Seva / Aarogyasri Card (Andhra Pradesh & Telangana)",
+      "RGHS Card (Rajasthan Government Health Scheme)",
+      "Chiranjeevi Health Insurance Card (Rajasthan)",
+      "Swasthya Sathi Card (West Bengal)",
+      "Biju Swasthya Kalyan Yojana (BSKY) Card (Odisha)",
+      "Mahatma Jyotiba Phule Jan Arogya Yojana (MJPJAY) Card (Maharashtra)",
+      "CMCHIS Health Card (Tamil Nadu)",
+      "Maa Amrutam / PMJAY-MA Card (Gujarat)",
+      "Karunya Arogya Suraksha Padhathi (KASP) Card (Kerala)",
+      "Deen Dayal Swasthya Seva Yojana (DDSSY) Card (Goa)"
+    ]
+  },
+  {
+    "category": "State Ration & Family Welfare Cards",
+    "cards": [
+      "One Nation One Ration Card (ONORC)",
+      "Rice Card / Smart Ration Card (Andhra Pradesh)",
+      "Food Security Card (Telangana)",
+      "Smart Family Card / Ration Card (Tamil Nadu)",
+      "Khadya Sathi Digital Ration Card (West Bengal)",
+      "Jan Aadhaar Card (Rajasthan)",
+      "Parivar Pehchan Patra / Family ID (Haryana)",
+      "Samagra ID Card (Madhya Pradesh)",
+      "Kutumba ID Card (Karnataka)",
+      "Bhamashah Card (Rajasthan)"
+    ]
+  },
+  {
+    "category": "Farmer, Labor & Welfare Schemes",
+    "cards": [
+      "PM-Kisan Samman Nidhi ID Card",
+      "Kisan Credit Card (KCC)",
+      "Soil Health Card (Mini Format)",
+      "Annadata Sukhibhava / Rythu Bharosa Card (AP & Telangana)",
+      "Building & Other Construction Workers (BOCW) Labor Card",
+      "Ladli Behna / Gruha Lakshmi / Mahalakshmi Scheme ID Cards",
+      "e-District Income, Caste & Residence Mini Certificate Cards"
+    ]
+  },
+  {
+    "category": "Education & Student ID Cards",
+    "cards": [
+      "APAAR ID Card (One Nation One Student ID)",
+      "ABC ID Card (Academic Bank of Credits)",
+      "School & College Student ID Cards (Bulk Printing)",
+      "Library Membership Cards",
+      "Exam Admit Card / Hall Ticket Mini Pass"
+    ]
+  }
+]

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NISAR PVC Orders & Delivery Tracking</title>
+<style>
+body{font:15px Arial,sans-serif;background:#f3f6fb;color:#1b2d43;margin:0}.wrap{max-width:1400px;margin:24px auto;padding:16px}.card{background:#fff;border:1px solid #dce5ef;border-radius:14px;padding:20px;margin:14px 0}input,select{padding:9px;border:1px solid #cbd5e1;border-radius:8px;max-width:100%;box-sizing:border-box}button{padding:9px 13px;border:0;border-radius:8px;background:#1459a6;color:#fff;cursor:pointer;margin:3px}.muted{color:#60748a}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px;min-width:1250px}th,td{text-align:left;padding:10px;border-bottom:1px solid #e5ebf1;vertical-align:top}td input,td select{display:block;width:190px;margin:4px 0}td small{display:block;color:#6c7b8c}.tracking-fields{min-width:220px}.save{background:#087443}
+</style></head>
+<body><div class="wrap"><div class="card"><a href="admin-recharge.html">← Admin home</a><h1>ALL PVC CARD DELIVERY — Orders & Tracking</h1><p class="muted">Update order status and carrier tracking details. Changes are visible in the partner's My Delivery Tracking section.</p><input id="pin" type="password" placeholder="Admin PIN"><button id="load">Load PVC Orders</button><span id="status" class="muted" aria-live="polite"></span></div>
+<div class="card"><div class="tablewrap"><table><thead><tr><th>Order</th><th>Partner</th><th>Customer</th><th>Card</th><th>Address</th><th>Aadhaar</th><th>Qty / Amount</th><th>Order Status</th><th>Delivery Tracking Details</th><th>Save</th></tr></thead><tbody id="rows"><tr><td colspan="10">Enter Admin PIN and load orders.</td></tr></tbody></table></div></div></div>
+<script>
+const API='https://nisar-digital-services-api.onrender.com';const pin=()=>document.getElementById('pin').value;
+async function load(){
+ const box=document.getElementById('rows'),status=document.getElementById('status');box.innerHTML='<tr><td colspan="10">Loading…</td></tr>';
+ try{
+  const r=await fetch(API+'/api/admin/pvc-orders',{headers:{'x-admin-pin':pin()}}),d=await r.json();if(!r.ok)throw Error(d.message||'Could not load');
+  status.textContent=' '+(d.orders||[]).length+' order(s)';box.innerHTML='';
+  if(!d.orders?.length){box.innerHTML='<tr><td colspan="10">No PVC orders found.</td></tr>';return;}
+  d.orders.forEach(o=>{
+   const tr=document.createElement('tr');
+   const cells=[o.reference,`${o.partnerRole||''} ${o.partnerId||''}`,`${o.customerName||''} | ${o.customerMobile||''}`,o.cardName==='OTHER PVC CARD'?o.otherCardName:o.cardName,`${o.village||''}, ${o.postOffice||''}, ${o.mandal||''}, ${o.district||''}, ${o.state||''} ${o.pinCode||''}`,`XXXX-XXXX-${o.aadhaarLast4||'----'}`,`${o.quantity||1} / ₹${o.amount||0}`];
+   cells.forEach(v=>{const td=document.createElement('td');td.textContent=String(v??'');tr.appendChild(td);});
+   const statusTd=document.createElement('td'),sel=document.createElement('select');['Pending','Processing','Dispatched','Delivered','Cancelled'].forEach(x=>{const op=document.createElement('option');op.value=x;op.textContent=x;if(x===(o.status||'Pending'))op.selected=true;sel.appendChild(op)});statusTd.appendChild(sel);tr.appendChild(statusTd);
+   const trackTd=document.createElement('td');trackTd.className='tracking-fields';
+   const carrier=document.createElement('input');carrier.placeholder='Courier / carrier';carrier.value=o.carrier||'';
+   const number=document.createElement('input');number.placeholder='Tracking / AWB number';number.value=o.trackingNumber||'';
+   const url=document.createElement('input');url.placeholder='https://tracking-page-url';url.type='url';url.value=o.trackingUrl||'';
+   const eta=document.createElement('input');eta.type='date';eta.value=o.expectedDelivery||'';
+   const note=document.createElement('input');note.placeholder='Customer update / note';note.value=o.note||'';
+   trackTd.append(carrier,number,url,eta,note);tr.appendChild(trackTd);
+   const actionTd=document.createElement('td'),btn=document.createElement('button');btn.className='save';btn.textContent='Save Update';
+   btn.onclick=async()=>{btn.disabled=true;try{
+    const rr=await fetch(API+'/api/admin/pvc-orders/'+encodeURIComponent(o.reference)+'/status',{method:'POST',headers:{'Content-Type':'application/json','x-admin-pin':pin()},body:JSON.stringify({status:sel.value,carrier:carrier.value,trackingNumber:number.value,trackingUrl:url.value,expectedDelivery:eta.value,note:note.value})});
+    const dd=await rr.json();if(!rr.ok)throw Error(dd.message||'Update failed');status.textContent=' Saved tracking for '+o.reference;await load();
+   }catch(e){status.textContent=' '+e.message;}finally{btn.disabled=false;}};
+   actionTd.appendChild(btn);tr.appendChild(actionTd);box.appendChild(tr);
+  });
+ }catch(e){box.innerHTML='<tr><td colspan="10">'+e.message+'</td></tr>';status.textContent='';}
+}
+document.getElementById('load').onclick=load;
+</script></body></html>

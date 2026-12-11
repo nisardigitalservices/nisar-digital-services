@@ -24,7 +24,7 @@ function ndsWritePersistentTranslations(cache){try{localStorage.setItem(NDS_TRAN
 async function ndsTranslateTexts(lang,texts,namespace='service'){
  const unique=[...new Set(texts.map(x=>String(x||'').trim()).filter(Boolean))],persistent=ndsReadPersistentTranslations(),result={},key=x=>namespace+'|'+lang+'|'+x,missing=[];
  for(const x of unique){const k=key(x);if(ndsTranslationCache[k])result[x]=ndsTranslationCache[k];else if(persistent[k]){result[x]=persistent[k];ndsTranslationCache[k]=persistent[k];}else missing.push(x);}
- const chunks=[];for(let i=0;i<missing.length;i+=80)chunks.push(missing.slice(i,i+80));let next=0;
+ const chunks=[];for(let i=0;i<missing.length;i+=20)chunks.push(missing.slice(i,i+20));let next=0;
  async function worker(){while(next<chunks.length){const chunk=chunks[next++];let ok=false;for(let attempt=0;attempt<2&&!ok;attempt++){try{const r=await fetch(api('/api/translate'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({language:lang,texts:chunk})});if(!r.ok)throw Error('Translation HTTP '+r.status);const d=await r.json();if(!Array.isArray(d.translations)||d.translations.length!==chunk.length)throw Error('Incomplete translation batch');chunk.forEach((x,j)=>{const t=String(d.translations[j]||'').trim();if(t&&t!==x){result[x]=t;ndsTranslationCache[key(x)]=t;persistent[key(x)]=t;}});ok=true;}catch(e){if(attempt===1)console.warn('NISAR translation batch failed:',e.message);else await new Promise(resolve=>setTimeout(resolve,350));}}}}
  await Promise.all(Array.from({length:Math.min(5,chunks.length)},()=>worker()));ndsWritePersistentTranslations(persistent);return result;
 }
@@ -180,6 +180,15 @@ function ndsApplyLanguage(){
  ndsTranslateDashboardText();
 }
 $('language')?.addEventListener('change',ndsApplyLanguage);
-document.addEventListener('DOMContentLoaded',ndsApplyLanguage);
+let ndsDashboardMutationTimer;
+const ndsDashboardObserver=new MutationObserver(records=>{
+ if(!records.some(r=>r.type==='childList'&&[...r.addedNodes].some(n=>n.nodeType===1||n.nodeType===3)))return;
+ clearTimeout(ndsDashboardMutationTimer);
+ ndsDashboardMutationTimer=setTimeout(()=>{if(($('language')?.value||'en')!=='en')ndsTranslateDashboardText();},220);
+});
+document.addEventListener('DOMContentLoaded',()=>{
+ ndsDashboardObserver.observe(document.body,{childList:true,subtree:true});
+ ndsApplyLanguage();
+});
 
 document.addEventListener('DOMContentLoaded',init);

@@ -274,6 +274,5 @@ body{background:var(--nds-bg)}
 .popup-awareness-description p,.partner-welcome-dialog p{font-size:clamp(15px,1.45vw,18px);line-height:1.6}
 .partner-welcome-dialog .partner-welcome-awareness{margin-top:12px}
 
-/* Service department logos */
-.service-logo{width:42px;height:42px;flex:0 0 42px;object-fit:contain;border-radius:9px;background:#f5f8fc;padding:4px;border:1px solid #e3eaf2}.service-logo-fallback{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:9px;background:#edf3fa;color:#24466a;font-size:10px;font-weight:900;border:1px solid #dce6f0}
-.service-logo-fallback[hidden]{display:none!important}
+/* Service agency logos: image from the service's official destination domain, with clear text fallback. */
+#services .service-logo{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;overflow:hidden;border:1px solid #e1e9f1;border-radius:11px;background:#f5f8fb;color:#173b5e;font-size:10px;font-weight:900;letter-spacing:.2px;text-align:center}#services .service-logo img{display:block;width:100%;height:100%;object-fit:contain;padding:3px}#services .service-logo-label,#services .service-logo-fallback{line-height:1.1;padding:2px}#services .service-logo-fallback[hidden]{display:none}@media(max-width:650px){#services .service-logo{width:34px;height:34px;flex-basis:34px;font-size:9px}}

@@ -273,3 +273,8 @@ body{background:var(--nds-bg)}
 .popup-awareness-description h2{font-size:clamp(21px,2.6vw,30px);line-height:1.25;margin:10px 0}
 .popup-awareness-description p,.partner-welcome-dialog p{font-size:clamp(15px,1.45vw,18px);line-height:1.6}
 .partner-welcome-dialog .partner-welcome-awareness{margin-top:12px}
+
+/* Official government portal logos beside each service title */
+#servicesPanel .service-logo-wrap{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:10px;background:#f2f6fb;border:1px solid #e3eaf2;overflow:hidden;color:#334e68;font-size:20px;font-weight:700}
+#servicesPanel .service-gov-logo{display:block;width:32px;height:32px;object-fit:contain}
+@media(max-width:520px){#servicesPanel .service-logo-wrap{width:34px;height:34px}#servicesPanel .service-gov-logo{width:27px;height:27px}}

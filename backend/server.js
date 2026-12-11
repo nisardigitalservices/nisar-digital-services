@@ -315,7 +315,34 @@ app.post('/api/pvc/orders/:reference/refund',partnerAuth,async(q,s)=>{
  let result='missing';const now=new Date().toISOString();await updateState('pvcOrders',orders=>{const o=orders.find(x=>x.reference===q.params.reference&&x.partnerId===q.partner.partnerId);if(!o)return orders;if(o.refundStatus==='Refunded'){result='refunded';return orders;}if(o.status==='Dispatched'||o.status==='Delivered'){result='shipped';return orders;}if(o.refundStatus==='Requested'){result='requested';return orders;}o.refundStatus='Requested';o.refundRequestedAt=now;o.refundReason=String(q.body?.reason||'PVC card could not be delivered').trim().slice(0,240);result='ok';return orders;});if(result==='missing')return s.status(404).json({message:'PVC order not found.'});if(result==='shipped')return s.status(409).json({message:'This order is already dispatched/delivered. Contact support for review.'});if(result==='refunded')return s.status(409).json({message:'This order has already been refunded.'});if(result==='requested')return s.json({message:'Refund request is already pending Admin review.'});s.json({message:'Refund request submitted. Admin will review it.'});
 });
 app.post('/api/admin/pvc-orders/:reference/refund',admin,async(q,s)=>{
- const ref=q.params.reference;let outcome='missing',mobile='',amount=0;const now=new Date().toISOString();const c=await pool.connect();try{await c.query('BEGIN');const wr=await c.query("SELECT state_value FROM nds_app_state WHERE state_key='wallet' FOR UPDATE"),wallet=wr.rows[0]?.state_value||defaults.wallet;const pr=await c.query("SELECT state_value FROM nds_app_state WHERE state_key='pvcOrders' FOR UPDATE"),orders=pr.rows[0]?.state_value||[];const o=orders.find(x=>x.reference===ref);if(o){if(o.refundStatus==='Refunded')outcome='refunded';else if(o.refundStatus!=='Requested')outcome='notrequested';else if(['Dispatched','Delivered'].includes(o.status))outcome='shipped';else{mobile=o.partnerMobile;amount=Number(o.amount)||0;wallet.wallets[mobile]=Number(wallet.wallets[mobile]||0)+amount;wallet.history.push({id:'PVCREF'+Date.now(),mobile,partnerId:o.partnerId,amount,type:'PVC order refund',serviceName:o.cardName,reference:ref,status:'Refund credited to wallet by Admin',createdAt:now});o.refundStatus='Refunded';o.refundedAt=now;o.status='Cancelled';o.trackingHistory=Array.isArray(o.trackingHistory)?o.trackingHistory:[];o.trackingHistory.push({status:'Refunded',note:'Refund credited to partner wallet',updatedAt:now});outcome='ok';}}if(outcome==='ok'){await c.query("UPDATE nds_app_state SET state_value=$1::jsonb,updated_at=NOW() WHERE state_key='wallet'",[JSON.stringify(wallet)]);await c.query("UPDATE nds_app_state SET state_value=$1::jsonb,updated_at=NOW() WHERE state_key='pvcOrders'",[JSON.stringify(orders)]);}await c.query('COMMIT');}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}if(outcome==='missing')return s.status(404).json({message:'PVC order not found.'});if(outcome==='refunded')return s.status(409).json({message:'Already refunded; no duplicate credit.'});if(outcome!=='ok')return s.status(409).json({message:'Refund is not eligible for approval.'});s.json({message:`Refund of ₹${amount} credited to partner wallet.`});
+ const ref=q.params.reference,requested=Number(q.body?.amount);let outcome='missing',mobile='',amount=0;const now=new Date().toISOString();
+ if(!Number.isFinite(requested)||requested<=0)return s.status(400).json({message:'Enter a refund amount greater than ₹0.'});
+ const c=await pool.connect();try{await c.query('BEGIN');
+  const wr=await c.query("SELECT state_value FROM nds_app_state WHERE state_key='wallet' FOR UPDATE"),wallet=wr.rows[0]?.state_value||defaults.wallet;
+  const pr=await c.query("SELECT state_value FROM nds_app_state WHERE state_key='pvcOrders' FOR UPDATE"),orders=pr.rows[0]?.state_value||[];
+  const o=orders.find(x=>x.reference===ref);
+  if(o){
+   const orderAmount=Number(o.amount)||0;
+   if(['Refunded','Partially refunded'].includes(o.refundStatus)||Number(o.refundedAmount||0)>0)outcome='refunded';
+   else if(['Dispatched','Delivered'].includes(o.status))outcome='shipped';
+   else if(requested>orderAmount)outcome='exceeds';
+   else {
+    mobile=o.partnerMobile;amount=Math.round(requested*100)/100;
+    wallet.wallets[mobile]=Number(wallet.wallets[mobile]||0)+amount;
+    wallet.history=Array.isArray(wallet.history)?wallet.history:[];
+    wallet.history.push({id:'PVCREF'+Date.now(),mobile,partnerId:o.partnerId,amount,type:'PVC order refund',serviceName:o.cardName==='OTHER PVC CARD'?(o.otherCardName||o.cardName):o.cardName,reference:ref,status:'₹'+amount+' refund credited to partner wallet by Admin',createdAt:now});
+    o.refundedAmount=amount;o.refundStatus=amount>=orderAmount?'Refunded':'Partially refunded';o.refundedAt=now;o.status='Cancelled';o.cancellationReason=String(q.body?.reason||'Cancelled by Admin; refund credited').trim().slice(0,240);
+    o.trackingHistory=Array.isArray(o.trackingHistory)?o.trackingHistory:[];o.trackingHistory.push({status:'Cancelled',note:'Admin cancelled order and credited ₹'+amount+' refund to partner wallet',updatedAt:now});outcome='ok';
+   }
+  }
+  if(outcome==='ok'){await c.query("UPDATE nds_app_state SET state_value=$1::jsonb,updated_at=NOW() WHERE state_key='wallet'",[JSON.stringify(wallet)]);await c.query("UPDATE nds_app_state SET state_value=$1::jsonb,updated_at=NOW() WHERE state_key='pvcOrders'",[JSON.stringify(orders)]);}
+  await c.query('COMMIT');
+ }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+ if(outcome==='missing')return s.status(404).json({message:'PVC order not found.'});
+ if(outcome==='refunded')return s.status(409).json({message:'This order has already received a refund. Duplicate credit is blocked.'});
+ if(outcome==='shipped')return s.status(409).json({message:'Dispatched or delivered orders cannot be cancelled/refunded here.'});
+ if(outcome==='exceeds')return s.status(400).json({message:'Refund amount cannot exceed the original PVC order amount.'});
+ s.json({message:'Order cancelled. ₹'+amount+' credited immediately to partner wallet.',amount,partnerMobile:mobile,status:'Cancelled'});
 });
 app.get('/api/pvc/my-orders',partnerAuth,async(q,s)=>{const orders=await getPvcOrders();s.json({orders:orders.filter(x=>x.partnerId===q.partner.partnerId).slice(-100).reverse()});});
 app.get('/api/admin/pvc-orders',admin,async(q,s)=>s.json({orders:(await getPvcOrders()).slice(-500).reverse()}));

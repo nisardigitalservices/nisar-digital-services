@@ -266,8 +266,10 @@ body{background:var(--nds-bg)}
 .partner-welcome-dialog>.eyebrow,.partner-welcome-dialog>#partnerWelcomeTitle,.partner-welcome-dialog>#partnerWelcomeText,.partner-welcome-dialog>.partner-welcome-awareness,.partner-welcome-dialog>.welcome-pills{display:none}
 @media(max-width:600px){.partner-welcome-dialog{width:96vw;max-width:96vw;padding:10px 10px 14px}.partner-welcome-dialog .partner-welcome-image{max-height:calc(88vh - 72px);border-radius:8px}}
 
-/* Partner welcome popup: one functional close control and a readable caption under the image. */
-.partner-welcome-dialog .partner-welcome-image{display:block;width:100%;height:auto;max-height:44vh;object-fit:contain;margin:0 auto 12px;border-radius:14px}
-.partner-welcome-dialog .partner-welcome-caption{margin:8px auto 14px;max-width:620px;padding:12px 16px;border-radius:12px;background:#eaf4fb;color:#173f73;font-weight:700;line-height:1.55;font-size:14px}
-.partner-welcome-dialog #closePartnerWelcome{z-index:3}
-@media(max-width:600px){.partner-welcome-dialog{padding:18px!important;width:96vw}.partner-welcome-dialog .partner-welcome-image{max-height:38vh}}
+/* Matched Fraud Awareness popup sizing: Retailer/Distributor and Main Website */
+.partner-welcome-dialog,.fraud-awareness-dialog{width:min(900px,94vw);max-width:900px;box-sizing:border-box;padding:clamp(16px,2.4vw,28px);border-radius:22px;text-align:center;background:#fff;border:1px solid #d5e8e8;max-height:92vh;overflow:auto}
+.popup-awareness-image{display:block;width:100%;max-width:100%;height:auto;max-height:min(48vh,520px);object-fit:contain;margin:0 auto 14px;border-radius:12px}
+.popup-awareness-description{max-width:100%;margin:0 auto;text-align:left}
+.popup-awareness-description h2{font-size:clamp(21px,2.6vw,30px);line-height:1.25;margin:10px 0}
+.popup-awareness-description p,.partner-welcome-dialog p{font-size:clamp(15px,1.45vw,18px);line-height:1.6}
+.partner-welcome-dialog .partner-welcome-awareness{margin-top:12px}

@@ -176,7 +176,9 @@ app.post('/api/translate',async(q,s)=>{
    if(!job){job=(async()=>{
     const prompt=`You are a professional ${NDS_LANGUAGES[lang]} translator for an Indian government-services directory.
 Translate EVERY input string into natural, grammatically correct ${NDS_LANGUAGES[lang]}.
-Do not leave ordinary English words or phrases in English. Translate service names and category labels completely.
+Translate every ordinary English word and phrase; do not return the English source unchanged.
+Translate service names, category names, partner registration/login labels, dashboard labels, form labels, buttons and help text completely.
+Keep only well-known official acronyms (such as Aadhaar, PAN, OTP, UPI, EPFO, ABHA), registered scheme/brand names, IDs, numbers and URLs unchanged when appropriate.
 Keep only official acronyms, registered scheme/brand names, IDs, numbers and URLs unchanged when translation would be incorrect.
 Preserve the exact input order. Return ONLY a valid JSON array containing exactly ${missing.length} non-empty strings, with no markdown or explanation.
 Input strings: ${JSON.stringify(missing)}`;
@@ -184,6 +186,12 @@ Input strings: ${JSON.stringify(missing)}`;
     const cleaned=raw.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim(),first=cleaned.indexOf('['),last=cleaned.lastIndexOf(']');
     if(first<0||last<first)throw new Error('Gemini did not return a JSON translation array');
     const parsed=JSON.parse(cleaned.slice(first,last+1));if(!Array.isArray(parsed)||parsed.length!==missing.length)throw new Error('Incomplete translation response');
+    // Retry any unchanged English phrase; preserve acronym-only values such as PAN, OTP, UPI and ABHA.
+    const retryItems=missing.filter((source,i)=>String(parsed[i]||'').trim()===source&&!/^[A-Z0-9\s&./()_-]+$/.test(source));
+    if(retryItems.length){
+     const retryPrompt=`Translate every item below from English into natural ${NDS_LANGUAGES[lang]}. Do not copy any ordinary English words unchanged. Keep only proper brand names and official acronyms such as Aadhaar, PAN, OTP, UPI, EPFO and ABHA. Return only a JSON array of exactly ${retryItems.length} translated strings in the same order. Items: ${JSON.stringify(retryItems)}`;
+     try{const retryRaw=await geminiGenerate(retryPrompt);const retryClean=String(retryRaw||'').replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim();const ra=retryClean.indexOf('['),rb=retryClean.lastIndexOf(']');if(ra>=0&&rb>ra){const retryParsed=JSON.parse(retryClean.slice(ra,rb+1));if(Array.isArray(retryParsed)&&retryParsed.length===retryItems.length){let ri=0;missing.forEach((source,i)=>{if(source===retryItems[ri]&&String(parsed[i]||'').trim()===source){const candidate=String(retryParsed[ri]||'').trim();if(candidate)parsed[i]=candidate;ri++;}});}}}catch(retryError){console.warn('NISAR translation retry:',retryError.message);}
+    }
     parsed.forEach((value,i)=>{const translated=String(value||'').trim();if(translated)ndsServerTranslationCache.set(lang+'|'+missing[i],translated);});
    })().finally(()=>ndsTranslationInflight.delete(batchKey));ndsTranslationInflight.set(batchKey,job);}
    await job;

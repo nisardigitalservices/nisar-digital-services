@@ -274,5 +274,6 @@ body{background:var(--nds-bg)}
 .popup-awareness-description p,.partner-welcome-dialog p{font-size:clamp(15px,1.45vw,18px);line-height:1.6}
 .partner-welcome-dialog .partner-welcome-awareness{margin-top:12px}
 
-/* Official service department logo beside each service name */
-.service .service-gov-logo{width:38px;height:38px;min-width:38px;object-fit:contain;display:block;border-radius:7px;background:#fff;padding:3px;border:1px solid #e5eaf0;align-self:center}
+/* Service department logos */
+.service-logo{width:42px;height:42px;flex:0 0 42px;object-fit:contain;border-radius:9px;background:#f5f8fc;padding:4px;border:1px solid #e3eaf2}.service-logo-fallback{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:9px;background:#edf3fa;color:#24466a;font-size:10px;font-weight:900;border:1px solid #dce6f0}
+.service-logo-fallback[hidden]{display:none!important}

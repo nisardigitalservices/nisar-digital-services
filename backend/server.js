@@ -6,6 +6,9 @@ app.use(cors());app.use(express.json({limit:'1mb'}));
 if(!process.env.DATABASE_URL) console.warn('WARNING: DATABASE_URL missing; API will not start.');
 const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_URL?{rejectUnauthorized:false}:false,max:5,idleTimeoutMillis:30000,connectionTimeoutMillis:15000});
 const defaults={partners:[],wallet:{requests:[],wallets:{},commissionBalances:{},history:[],pvcFormFeesPaid:{}},services:[],resets:[],catalog:[],emailOtps:[],pvcOrders:[]};
+function pvcAadhaarKey(){const v=String(process.env.PVC_AADHAAR_ENCRYPTION_KEY||'');if(!/^[0-9a-fA-F]{64}$/.test(v))throw new Error('PVC_AADHAAR_ENCRYPTION_KEY must be a 64-character hex key.');return Buffer.from(v,'hex');}
+function encryptAadhaar(value){const iv=crypto.randomBytes(12),cipher=crypto.createCipheriv('aes-256-gcm',pvcAadhaarKey(),iv);const data=Buffer.concat([cipher.update(value,'utf8'),cipher.final()]);return {iv:iv.toString('base64'),tag:cipher.getAuthTag().toString('base64'),data:data.toString('base64')};}
+function decryptAadhaar(box){const decipher=crypto.createDecipheriv('aes-256-gcm',pvcAadhaarKey(),Buffer.from(box.iv,'base64'));decipher.setAuthTag(Buffer.from(box.tag,'base64'));return Buffer.concat([decipher.update(Buffer.from(box.data,'base64')),decipher.final()]).toString('utf8');}
 // Import old JSON data only when a database key does not exist. Existing Neon data is never overwritten.
 function readLegacy(file,fallback){
  const candidates=[process.env.DATA_DIR?path.join(process.env.DATA_DIR,file):null,path.join(__dirname,file)].filter(Boolean);
@@ -284,7 +287,7 @@ app.post('/api/pvc/orders',partnerAuth,async(q,s)=>{
  const allowed=pvcCatalog.some(c=>c.category===category&&c.cards.includes(card));
  if(card!=='OTHER PVC CARD'&&!allowed)return s.status(400).json({message:'Please select a PVC card from the approved list.'});
  if(card==='OTHER PVC CARD'&&String(b.otherCardName||'').trim().length<3)return s.status(400).json({message:'Enter the name of the required other PVC card.'});
- const aadhaarDigits=String(b.aadhaarNumber||'').replace(/\D/g,'');if(aadhaarDigits.length!==12)return s.status(400).json({message:'Enter a valid 12-digit Aadhaar number.'});const last4=aadhaarDigits.slice(-4);
+ const aadhaarDigits=String(b.aadhaarNumber||'').replace(/\D/g,'');if(aadhaarDigits.length!==12)return s.status(400).json({message:'Enter a valid 12-digit Aadhaar number.'});const last4=aadhaarDigits.slice(-4);let aadhaarEncrypted;try{aadhaarEncrypted=encryptAadhaar(aadhaarDigits);}catch(e){return s.status(503).json({message:'Secure Aadhaar storage is not configured. Contact portal administrator.'});}
  const dob=String(b.dob||'').trim();if(!/^\d{4}-\d{2}-\d{2}$/.test(dob)||Number.isNaN(Date.parse(dob))||new Date(dob)>new Date())return s.status(400).json({message:'Enter a valid Date of Birth.'});
  const cardNumber=String(b.cardNumber||'').trim().slice(0,40);if(card!=='Aadhaar Card (e-Aadhaar)'&&cardNumber.length<3)return s.status(400).json({message:'Enter the number for the selected PVC card.'});
  const isRc=/vehicle registration|\(rc/i.test(card);if(isRc&&cardNumber.length<5)return s.status(400).json({message:'Enter the Vehicle Registration Number for RC PVC.'});
@@ -303,7 +306,7 @@ app.post('/api/pvc/orders',partnerAuth,async(q,s)=>{
   wallet.history.push({id:'PVC'+Date.now(),mobile:m,partnerId:q.partner.partnerId,amount:-amount,type:'PVC card order',serviceName,reference,status:'PVC order payment deducted',createdAt:new Date().toISOString()});
   wallet.history.push({id:'PVCCOM'+Date.now(),mobile:m,partnerId:q.partner.partnerId,amount:commission,type:'PVC order commission credited',serviceName,reference,status:'₹2 per card credited to Commission Balance',createdAt:new Date().toISOString()});
   const or=await c.query("SELECT state_value FROM nds_app_state WHERE state_key='pvcOrders' FOR UPDATE"),orders=or.rows[0]?.state_value||[];
-  order={reference,partnerId:q.partner.partnerId,partnerRole:q.partner.role,partnerMobile:m,customerName:name,fatherOrHusbandName:String(b.fatherOrHusbandName||'').trim(),customerMobile:mobile,dob,aadhaarLast4:last4,cardNumber,cardName:card,otherCardName:String(b.otherCardName||'').trim(),category,village:String(b.village).trim(),postOffice:String(b.postOffice).trim(),mandal:String(b.mandal).trim(),state,district,pinCode:String(b.pinCode||'').trim(),vehicleNumber,retailerMobile,distributorMobile,quantity:qty,amount,commission,status:'Pending',refundStatus:'Not requested',receiptIssuedAt:new Date().toISOString(),createdAt:new Date().toISOString()};
+  order={reference,partnerId:q.partner.partnerId,partnerRole:q.partner.role,partnerMobile:m,customerName:name,fatherOrHusbandName:String(b.fatherOrHusbandName||'').trim(),customerMobile:mobile,dob,aadhaarLast4:last4,aadhaarEncrypted,cardNumber,cardName:card,otherCardName:String(b.otherCardName||'').trim(),category,village:String(b.village).trim(),postOffice:String(b.postOffice).trim(),mandal:String(b.mandal).trim(),state,district,pinCode:String(b.pinCode||'').trim(),vehicleNumber,retailerMobile,distributorMobile,quantity:qty,amount,commission,status:'Pending',refundStatus:'Not requested',receiptIssuedAt:new Date().toISOString(),createdAt:new Date().toISOString()};
   orders.push(order);await c.query("UPDATE nds_app_state SET state_value=$1::jsonb,updated_at=NOW() WHERE state_key='wallet'",[JSON.stringify(wallet)]);await c.query("UPDATE nds_app_state SET state_value=$1::jsonb,updated_at=NOW() WHERE state_key='pvcOrders'",[JSON.stringify(orders)]);await c.query('COMMIT');balance=wallet.wallets[m];commissionBalance=Number(wallet.commissionBalances[m]||0);
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  s.status(201).json({message:'PVC card order placed successfully.',reference,amount:order.amount,commission:order.commission,balance,commissionBalance,status:order.status,receipt:order});
@@ -316,22 +319,23 @@ app.post('/api/admin/pvc-orders/:reference/refund',admin,async(q,s)=>{
 });
 app.get('/api/pvc/my-orders',partnerAuth,async(q,s)=>{const orders=await getPvcOrders();s.json({orders:orders.filter(x=>x.partnerId===q.partner.partnerId).slice(-100).reverse()});});
 app.get('/api/admin/pvc-orders',admin,async(q,s)=>s.json({orders:(await getPvcOrders()).slice(-500).reverse()}));
+app.post('/api/admin/pvc-orders/:reference/reveal-aadhaar',admin,async(q,s)=>{let value=null,problem='missing';await updateState('pvcOrders',orders=>{const o=orders.find(x=>x.reference===q.params.reference);if(!o)return orders;if(!o.aadhaarEncrypted){problem='unavailable';return orders;}try{value=decryptAadhaar(o.aadhaarEncrypted);o.aadhaarLastViewedAt=new Date().toISOString();o.aadhaarViewCount=(Number(o.aadhaarViewCount)||0)+1;problem='ok';}catch(e){problem='decrypt';}return orders;});if(problem==='missing')return s.status(404).json({message:'PVC order not found.'});if(problem==='unavailable')return s.status(404).json({message:'Full Aadhaar was not retained for this older order.'});if(problem!=='ok')return s.status(503).json({message:'Could not decrypt Aadhaar. Check the Render encryption key.'});s.set('Cache-Control','no-store');s.json({aadhaarNumber:value,warning:'Confidential customer data. Use only for the authorized PVC order.'});});
 app.post('/api/admin/pvc-orders/:reference/status',admin,async(q,s)=>{
  const b=q.body||{},status=String(b.status||'');
  if(!['Pending','Approved','Processing','Dispatched','Delivered','Cancelled'].includes(status))return s.status(400).json({message:'Invalid PVC order status.'});
- const carrier=String(b.carrier||'').trim().slice(0,60),trackingNumber=String(b.trackingNumber||'').trim().slice(0,100),trackingUrl=String(b.trackingUrl||'').trim().slice(0,500),note=String(b.note||'').trim().slice(0,240),expectedDelivery=String(b.expectedDelivery||'').trim().slice(0,30);
+ const carrier=String(b.carrier||'').trim().slice(0,60),trackingNumber=String(b.trackingNumber||'').trim().slice(0,100),trackingUrl=String(b.trackingUrl||'').trim().slice(0,500),note=String(b.note||'').trim().slice(0,240),expectedDelivery=String(b.expectedDelivery||'').trim().slice(0,30),location=String(b.location||'').trim().slice(0,120);
  if(trackingUrl&&!/^https:\/\//i.test(trackingUrl))return s.status(400).json({message:'Tracking URL must start with https://'});
  let found=false;const now=new Date().toISOString();
  await updateState('pvcOrders',orders=>{
   const order=orders.find(x=>x.reference===q.params.reference);if(!order)return orders;
-  const changed=order.status!==status||order.carrier!==carrier||order.trackingNumber!==trackingNumber||order.trackingUrl!==trackingUrl||order.note!==note||order.expectedDelivery!==expectedDelivery;
-  order.status=status;order.carrier=carrier;order.trackingNumber=trackingNumber;order.trackingUrl=trackingUrl;order.note=note;order.expectedDelivery=expectedDelivery;order.updatedAt=now;
+  const changed=order.status!==status||order.carrier!==carrier||order.trackingNumber!==trackingNumber||order.trackingUrl!==trackingUrl||order.note!==note||order.expectedDelivery!==expectedDelivery||order.currentLocation!==location;
+  order.status=status;order.carrier=carrier;order.trackingNumber=trackingNumber;order.trackingUrl=trackingUrl;order.note=note;order.expectedDelivery=expectedDelivery;order.currentLocation=location;order.updatedAt=now;
   order.trackingHistory=Array.isArray(order.trackingHistory)?order.trackingHistory:[];
-  if(changed)order.trackingHistory.push({status,carrier,trackingNumber,trackingUrl,note,expectedDelivery,updatedAt:now});
+  if(changed)order.trackingHistory.push({status,location,carrier,trackingNumber,trackingUrl,note,expectedDelivery,updatedAt:now});
   found=true;return orders;
  });
  if(!found)return s.status(404).json({message:'PVC order not found.'});
- s.json({message:status==='Approved'?'PVC order approved successfully.': 'PVC delivery tracking updated.',status,carrier,trackingNumber,trackingUrl,expectedDelivery});
+ s.json({message:status==='Approved'?'PVC order approved successfully.': 'PVC delivery tracking updated.',status,location,carrier,trackingNumber,trackingUrl,expectedDelivery});
 });
 
 app.get('/api/admin/service-requests',admin,async(q,s)=>s.json({requests:(await getServices()).slice(-100).reverse()}));

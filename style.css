@@ -268,7 +268,7 @@ body{background:var(--nds-bg)}
 
 /* Matched Fraud Awareness popup sizing: Retailer/Distributor and Main Website */
 .partner-welcome-dialog,.fraud-awareness-dialog{width:min(900px,94vw);max-width:900px;box-sizing:border-box;padding:clamp(16px,2.4vw,28px);border-radius:22px;text-align:center;background:#fff;border:1px solid #d5e8e8;max-height:92vh;overflow:auto}
-.popup-awareness-image{display:block;width:100%;max-width:100%;height:auto;max-height:min(48vh,520px);object-fit:contain;margin:0 auto 14px;border-radius:12px}
+.popup-awareness-image{display:block;width:100%;max-width:100%;height:min(48vh,520px);max-height:min(48vh,520px);object-fit:contain;margin:0 auto 14px;border-radius:12px}
 .popup-awareness-description{max-width:100%;margin:0 auto;text-align:left}
 .popup-awareness-description h2{font-size:clamp(21px,2.6vw,30px);line-height:1.25;margin:10px 0}
 .popup-awareness-description p,.partner-welcome-dialog p{font-size:clamp(15px,1.45vw,18px);line-height:1.6}

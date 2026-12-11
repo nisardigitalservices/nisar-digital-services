@@ -1,35 +1,47 @@
 const API_BASE='https://nisar-digital-services-api.onrender.com';
 const states=['All India','Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Andaman and Nicobar Islands','Chandigarh','Dadra and Nagar Haveli and Daman and Diu','Delhi','Jammu and Kashmir','Ladakh','Lakshadweep','Puducherry'];
-const DISTRICT_DATA_URL='https://raw.githubusercontent.com/CodingMation/indian-states-districts/main/data/india_states_districts.min.json';
+const DISTRICT_DATA_URL='https://raw.githubusercontent.com/KTBsomen/Indian-state-district-json/refs/heads/main/india-states-districts-latest.json';
 let districtDataset=null, districtDatasetPromise=null;
+const districtSelectRuns=new Map();
 const normalizeGeoName=v=>String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/&/g,'and').replace(/[^a-z0-9]/g,'');
 function districtNamesForState(state){
- if(!districtDataset||!state)return [];
- const target=normalizeGeoName(state), aliases={andamanandnicobarislands:['andamanandnicobar','andamanandnicobarislands'],dadraandnagarhavelianddamananddiu:['dadranagarhaveli','dadranagarhavelianddamananddiu'],delhi:['nctofdelhi','delhi'],jammuandkashmir:['jammuandkashmir','jandk'],puducherry:['pondicherry','puducherry']};
- const keys=[target,...(aliases[target]||[])]; let found=[];
- const getName=o=>typeof o==='string'?o:(o&&typeof o==='object'?(o.name||o.state||o.stateName||o.district||o.districtName||o.en||o.english||''):'');
- const getList=o=>{if(!o||typeof o!=='object')return null;for(const k of ['districts','district','children','items','data'])if(Array.isArray(o[k]))return o[k];return null;};
- const visit=(node)=>{if(!node)return;if(Array.isArray(node)){node.forEach(visit);return;}if(typeof node!=='object')return;
-  const nm=normalizeGeoName(node.name||node.state||node.stateName||node.state_name||''); const list=getList(node);
-  if(keys.includes(nm)&&list){found=list.map(getName).filter(Boolean);return;}
-  for(const [k,v] of Object.entries(node)){if(typeof v==='object')visit(v);}
+ if(!Array.isArray(districtDataset)||!state)return [];
+ const aliases={
+  andamanandnicobarislands:['andamanandnicobar','andamanandnicobarislands'],
+  dadraandnagarhavelianddamananddiu:['dadranagarhavelianddamananddiu','dadranagarhaveli','damananddiu'],
+  delhi:['delhi','nctofdelhi'],
+  jammuandkashmir:['jammuandkashmir','jandk'],
+  puducherry:['puducherry','pondicherry']
  };
- visit(districtDataset);
- if(!found.length&&Array.isArray(districtDataset)){
-  found=districtDataset.filter(x=>keys.includes(normalizeGeoName(x.state||x.stateName||x.state_name||x.parent?.name))).map(getName).filter(Boolean);
- }
- return [...new Set(found)].sort((a,b)=>a.localeCompare(b,'en'));
+ const target=normalizeGeoName(state),keys=[target,...(aliases[target]||[])];
+ const row=districtDataset.find(x=>x&&keys.includes(normalizeGeoName(x.state||x.stateName||x.name)));
+ if(!row||!Array.isArray(row.districts))return [];
+ return [...new Set(row.districts.map(x=>String(x||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'en'));
 }
 async function loadDistrictDataset(){
  if(districtDataset)return districtDataset;
- if(!districtDatasetPromise)districtDatasetPromise=fetch(DISTRICT_DATA_URL,{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('District list could not be loaded');return r.json();}).then(d=>(districtDataset=d,d)).catch(e=>{districtDatasetPromise=null;console.warn('NISAR district data:',e.message);throw e;});
+ if(!districtDatasetPromise)districtDatasetPromise=fetch(DISTRICT_DATA_URL,{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('District list could not be loaded');return r.json();}).then(d=>{if(!Array.isArray(d))throw Error('District data format is invalid');districtDataset=d;return d;}).catch(e=>{districtDatasetPromise=null;console.warn('NISAR district data:',e.message);throw e;});
  return districtDatasetPromise;
 }
 async function populateDistrictSelect(selectId,stateValue){
- const select=$(selectId);if(!select)return;select.replaceChildren(new Option(stateValue?'Loading districts…':'Select state first',''));select.disabled=true;
+ const select=$(selectId);if(!select)return;
+ const run=(districtSelectRuns.get(selectId)||0)+1;districtSelectRuns.set(selectId,run);
+ select.replaceChildren(new Option(stateValue?'Loading districts…':'Select state first',''));select.disabled=true;select.title='';
  if(!stateValue)return;
- try{await loadDistrictDataset();const names=districtNamesForState(stateValue);select.replaceChildren(new Option(names.length?'Select district':'District list unavailable',''));names.forEach(n=>select.add(new Option(n,n)));select.disabled=!names.length;if(!names.length)select.title='Please retry after refreshing the page.';}
- catch{select.replaceChildren(new Option('Could not load districts — retry',''));select.disabled=true;}
+ try{
+  await loadDistrictDataset();
+  if(districtSelectRuns.get(selectId)!==run)return;
+  const names=districtNamesForState(stateValue);
+  select.replaceChildren(new Option(names.length?'Select district':'District list unavailable',''));
+  names.forEach(n=>select.add(new Option(n,n)));
+  select.disabled=!names.length;
+  if(!names.length)select.title='No district records found for '+stateValue+'. Please contact support.';
+ }catch(e){
+  if(districtSelectRuns.get(selectId)!==run)return;
+  select.replaceChildren(new Option('Could not load districts — refresh and retry',''));
+  select.disabled=true;
+  select.title='District list could not be loaded. Check the internet connection and refresh.';
+ }
 }
 
 const $=id=>document.getElementById(id); const api=p=>API_BASE+p;

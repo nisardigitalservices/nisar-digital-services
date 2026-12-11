@@ -1,23 +1,58 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NISAR PVC Orders & Delivery Tracking</title>
 <style>
-body{font:15px Arial,sans-serif;background:#f3f6fb;color:#1b2d43;margin:0}.wrap{max-width:1400px;margin:24px auto;padding:16px}.card{background:#fff;border:1px solid #dce5ef;border-radius:14px;padding:20px;margin:14px 0}input,select{padding:9px;border:1px solid #cbd5e1;border-radius:8px;max-width:100%;box-sizing:border-box}button{padding:9px 13px;border:0;border-radius:8px;background:#1459a6;color:#fff;cursor:pointer;margin:3px}.muted{color:#60748a}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px;min-width:1250px}th,td{text-align:left;padding:10px;border-bottom:1px solid #e5ebf1;vertical-align:top}td input,td select{display:block;width:190px;margin:4px 0}td small{display:block;color:#6c7b8c}.tracking-fields{min-width:220px}.save{background:#087443}
+body{font:15px Arial,sans-serif;background:#f3f6fb;color:#1b2d43;margin:0}.wrap{max-width:1400px;margin:24px auto;padding:16px}.card{background:#fff;border:1px solid #dce5ef;border-radius:14px;padding:20px;margin:14px 0}input,select{padding:9px;border:1px solid #cbd5e1;border-radius:8px;max-width:100%;box-sizing:border-box}button{padding:9px 13px;border:0;border-radius:8px;background:#1459a6;color:#fff;cursor:pointer;margin:3px}.muted{color:#60748a}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px;min-width:1450px}th,td{text-align:left;padding:10px;border-bottom:1px solid #e5ebf1;vertical-align:top}td input,td select{display:block;width:190px;margin:4px 0}td small{display:block;color:#6c7b8c}.tracking-fields{min-width:220px}.save{background:#087443}
 </style></head>
-<body><div class="wrap"><div class="card"><a href="admin-recharge.html">← Admin home</a><h1>ALL PVC CARD DELIVERY — Orders & Tracking</h1><p class="muted">Update order status and carrier tracking details. Changes are visible in the partner's My Delivery Tracking section.</p><input id="pin" type="password" placeholder="Admin PIN"><button id="load">Load PVC Orders</button><span id="status" class="muted" aria-live="polite"></span></div>
-<div class="card"><div class="tablewrap"><table><thead><tr><th>Order</th><th>Partner</th><th>Customer</th><th>Card</th><th>Address</th><th>Aadhaar</th><th>Qty / Amount</th><th>Order Status</th><th>Delivery Tracking Details</th><th>Save</th></tr></thead><tbody id="rows"><tr><td colspan="10">Enter Admin PIN and load orders.</td></tr></tbody></table></div></div></div>
+<body><div class="wrap"><div class="card"><a href="admin-recharge.html">← Admin home</a><h1>ALL PVC CARD DELIVERY — Orders & Tracking</h1><p class="muted">Review PVC orders, approve orders, process refunds and update carrier tracking details. Changes are visible in the partner's My Delivery Tracking section.</p><input id="pin" type="password" placeholder="Admin PIN"><button id="load">Load PVC Orders</button><span id="status" class="muted" aria-live="polite"></span></div>
+<div class="card"><div class="tablewrap"><table><thead><tr><th>Order</th><th>Partner</th><th>Customer</th><th>Card</th><th>Address</th><th>DOB</th><th>Selected Card Number</th><th>Aadhaar (masked)</th><th>Qty / Amount</th><th>Order Status</th><th>Delivery Tracking Details</th><th>Save</th></tr></thead><tbody id="rows"><tr><td colspan="12">Enter Admin PIN and load orders.</td></tr></tbody></table></div></div></div>
 <script>
+
+function pvcPdfEscape(v){return String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function printPvcCustomerDetails(o){
+ const w=window.open('','_blank','width=850,height=900');
+ if(!w){alert('Please allow pop-ups to create the customer PDF.');return;}
+ const rows=[
+  ['Order Reference',o.reference],['Order Date',o.createdAt?new Date(o.createdAt).toLocaleString('en-IN'):'—'],
+  ['Customer Name',o.customerName],['Father / Husband Name',o.fatherOrHusbandName],
+  ['Customer Mobile',o.customerMobile],['Date of Birth',o.dob],
+  ['PVC Card',o.cardName==='OTHER PVC CARD'?o.otherCardName:o.cardName],['Category',o.category],
+  ['Selected Card Number',o.cardNumber||'—'],['Vehicle Number',o.vehicleNumber||'—'],
+  ['Aadhaar Number','XXXX-XXXX-'+(o.aadhaarLast4||'----')],
+  ['Retailer Mobile',o.retailerMobile||'—'],['Distributor Mobile',o.distributorMobile||'—'],
+  ['Village',o.village],['Post Office',o.postOffice],['Mandal / Tehsil',o.mandal],
+  ['District',o.district],['State',o.state],['PIN Code',o.pinCode],
+  ['Quantity',o.quantity],['Order Amount','₹'+(o.amount||0)],['Commission','₹'+(o.commission||0)],
+  ['Order Status',o.status],['Refund Status',o.refundStatus],
+  ['Courier',o.carrier],['Tracking / AWB',o.trackingNumber],['Expected Delivery',o.expectedDelivery],['Admin Note',o.note]
+ ];
+ w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>PVC Customer Details ${pvcPdfEscape(o.reference)}</title><style>
+ body{font:14px Arial,sans-serif;color:#182b40;padding:28px}h1{font-size:22px;margin:0 0 5px}
+ .sub{color:#526579;margin-bottom:22px}.meta{background:#f1f6fa;padding:12px;margin:14px 0}
+ table{width:100%;border-collapse:collapse}td{padding:9px;border:1px solid #d8e0e8;vertical-align:top}
+ td:first-child{width:34%;font-weight:bold;background:#f7f9fb}
+ .privacy{margin-top:18px;padding:12px;background:#fff4dc;color:#654b14;font-size:12px}
+ .actions{margin:18px 0}@media print{.actions{display:none}body{padding:8mm}}
+ </style></head><body><h1>NISAR DIGITAL SERVICES</h1><div class="sub">PVC Card Customer Order Details</div>
+ <div class="meta"><b>Work copy for authorized PVC order processing</b><br>Order Reference: ${pvcPdfEscape(o.reference)}</div>
+ <table>${rows.map(([k,v])=>`<tr><td>${pvcPdfEscape(k)}</td><td>${pvcPdfEscape(v)}</td></tr>`).join('')}</table>
+ <div class="privacy">Aadhaar is masked in this document. The application validates the 12-digit input but does not retain or expose the full Aadhaar number. Handle all customer information confidentially and only for the requested PVC service.</div>
+ <div class="actions"><button onclick="window.print()">Print / Save as PDF</button></div>
+ <script>window.onload=()=>setTimeout(()=>window.print(),250);<\/script></body></html>`);
+ w.document.close();
+}
+
 const API='https://nisar-digital-services-api.onrender.com';const pin=()=>document.getElementById('pin').value;
 async function load(){
- const box=document.getElementById('rows'),status=document.getElementById('status');box.innerHTML='<tr><td colspan="10">Loading…</td></tr>';
+ const box=document.getElementById('rows'),status=document.getElementById('status');box.innerHTML='<tr><td colspan="12">Loading…</td></tr>';
  try{
   const r=await fetch(API+'/api/admin/pvc-orders',{headers:{'x-admin-pin':pin()}}),d=await r.json();if(!r.ok)throw Error(d.message||'Could not load');
   status.textContent=' '+(d.orders||[]).length+' order(s)';box.innerHTML='';
-  if(!d.orders?.length){box.innerHTML='<tr><td colspan="10">No PVC orders found.</td></tr>';return;}
+  if(!d.orders?.length){box.innerHTML='<tr><td colspan="12">No PVC orders found.</td></tr>';return;}
   d.orders.forEach(o=>{
    const tr=document.createElement('tr');
-   const cells=[o.reference,`${o.partnerRole||''} ${o.partnerId||''}`,`${o.customerName||''} | ${o.customerMobile||''}`,o.cardName==='OTHER PVC CARD'?o.otherCardName:o.cardName,`${o.village||''}, ${o.postOffice||''}, ${o.mandal||''}, ${o.district||''}, ${o.state||''} ${o.pinCode||''}`,`XXXX-XXXX-${o.aadhaarLast4||'----'}`,`${o.quantity||1} / ₹${o.amount||0}`];
+   const cells=[o.reference,`${o.partnerRole||''} ${o.partnerId||''}`,`${o.customerName||''} | ${o.customerMobile||''}`,o.cardName==='OTHER PVC CARD'?o.otherCardName:o.cardName,`${o.village||''}, ${o.postOffice||''}, ${o.mandal||''}, ${o.district||''}, ${o.state||''} ${o.pinCode||''}`,o.dob||'—',o.cardNumber||o.vehicleNumber||'—',`XXXX-XXXX-${o.aadhaarLast4||'----'}`,`${o.quantity||1} / ₹${o.amount||0}`];
    cells.forEach(v=>{const td=document.createElement('td');td.textContent=String(v??'');tr.appendChild(td);});
-   const statusTd=document.createElement('td'),sel=document.createElement('select');['Pending','Processing','Dispatched','Delivered','Cancelled'].forEach(x=>{const op=document.createElement('option');op.value=x;op.textContent=x;if(x===(o.status||'Pending'))op.selected=true;sel.appendChild(op)});statusTd.appendChild(sel);tr.appendChild(statusTd);
+   const statusTd=document.createElement('td'),sel=document.createElement('select');['Pending','Approved','Processing','Dispatched','Delivered','Cancelled'].forEach(x=>{const op=document.createElement('option');op.value=x;op.textContent=x;if(x===(o.status||'Pending'))op.selected=true;sel.appendChild(op)});statusTd.appendChild(sel);tr.appendChild(statusTd);
    const trackTd=document.createElement('td');trackTd.className='tracking-fields';
    const carrier=document.createElement('input');carrier.placeholder='Courier / carrier';carrier.value=o.carrier||'';
    const number=document.createElement('input');number.placeholder='Tracking / AWB number';number.value=o.trackingNumber||'';
@@ -28,11 +63,11 @@ async function load(){
    const actionTd=document.createElement('td'),btn=document.createElement('button');btn.className='save';btn.textContent='Save Update';const refundInfo=document.createElement('small');refundInfo.textContent='Refund: '+(o.refundStatus||'Not requested');actionTd.appendChild(refundInfo);if(o.refundStatus==='Requested'){const rb=document.createElement('button');rb.textContent='Approve Refund';rb.style.background='#a33';rb.onclick=async()=>{if(!confirm('Credit ₹'+(o.amount||0)+' back to partner wallet?'))return;rb.disabled=true;try{const x=await fetch(API+'/api/admin/pvc-orders/'+encodeURIComponent(o.reference)+'/refund',{method:'POST',headers:{'Content-Type':'application/json','x-admin-pin':pin()},body:JSON.stringify({})});const y=await x.json();if(!x.ok)throw Error(y.message||'Refund failed');status.textContent=' '+y.message;await load();}catch(e){status.textContent=' '+e.message;rb.disabled=false;}};actionTd.appendChild(rb);}
    btn.onclick=async()=>{btn.disabled=true;try{
     const rr=await fetch(API+'/api/admin/pvc-orders/'+encodeURIComponent(o.reference)+'/status',{method:'POST',headers:{'Content-Type':'application/json','x-admin-pin':pin()},body:JSON.stringify({status:sel.value,carrier:carrier.value,trackingNumber:number.value,trackingUrl:url.value,expectedDelivery:eta.value,note:note.value})});
-    const dd=await rr.json();if(!rr.ok)throw Error(dd.message||'Update failed');status.textContent=' Saved tracking for '+o.reference;await load();
+    const dd=await rr.json();if(!rr.ok)throw Error(dd.message||'Update failed');status.textContent=' Saved tracking for '+o.reference+' — customer details PDF opened.';printPvcCustomerDetails({...o,status:sel.value,carrier:carrier.value,trackingNumber:number.value,trackingUrl:url.value,expectedDelivery:eta.value,note:note.value,updatedAt:new Date().toISOString()});await load();
    }catch(e){status.textContent=' '+e.message;}finally{btn.disabled=false;}};
-   actionTd.appendChild(btn);tr.appendChild(actionTd);box.appendChild(tr);
+   actionTd.appendChild(btn);const pdfBtn=document.createElement('button');pdfBtn.textContent='Download Customer PDF';pdfBtn.style.background='#245b9b';pdfBtn.onclick=()=>printPvcCustomerDetails(o);actionTd.appendChild(pdfBtn);if(!['Approved','Processing','Dispatched','Delivered','Cancelled'].includes(o.status||'Pending')){const approve=document.createElement('button');approve.textContent='Approve Order';approve.style.background='#087443';approve.onclick=async()=>{sel.value='Approved';btn.click();};actionTd.appendChild(approve);}tr.appendChild(actionTd);box.appendChild(tr);
   });
- }catch(e){box.innerHTML='<tr><td colspan="10">'+e.message+'</td></tr>';status.textContent='';}
+ }catch(e){box.innerHTML='<tr><td colspan="12">'+e.message+'</td></tr>';status.textContent='';}
 }
 document.getElementById('load').onclick=load;
 </script></body></html>

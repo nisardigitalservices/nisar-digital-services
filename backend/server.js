@@ -131,11 +131,12 @@ app.post('/api/assistant/ask',async(q,s)=>{
   const langName=NDS_LANGUAGES[language]||'the language used by the customer';
   const liveCatalog=await getCatalog();
 
-  // Count questions are answered from the live catalogue, never guessed by the model.
-  const countIntent=/(total|how many|number of|count|कितने|कुल|कितनी|कितना|kitne|ketne|kitna|ketna|kitni|ketni|ఎన్ని|మొత్తం|எத்தனை).*(service|सेवा|సేవ|சேவை)?|(service|सेवा|సేవ|சேவை).*(total|how many|count|कितने|कुल|kitne|ketne|kitna|ketna|ఎన్ని)/i.test(lower);
+  // Count only when the customer explicitly asks for the number of services.
+  // Words such as "kitna/ketna" alone are price questions, not count questions.
+  const countIntent=/(?:\btotal\s+(?:number\s+of\s+)?services?\b|\bhow many\s+services?\b|\bnumber of\s+services?\b|\bcount of\s+services?\b|\bservice count\b|\bservices?\s+(?:kitne|kitni|ketne|ketni)\b|\b(?:kitne|kitni|ketne|ketni)\s+services?\b|कुल\s*(?:कितनी|कितने)\s*सेव(?:ाएँ|ाएं)|कितनी\s*सेव(?:ाएँ|ाएं)|कितने\s*सेव(?:ाएँ|ाएं)|మొత్తం\s*సేవలు|ఎన్ని\s*సేవలు|மொத்த\s*சேவைகள்|எத்தனை\s*சேவைகள்)/i.test(lower);
   if(countIntent){
    const count=liveCatalog.length;
-   const answer=(language==='hi'||/[अ-ह]/.test(question)||/\b(kitne|ketne|kitna|ketna|kitni|ketni)\b/.test(lower))
+   const answer=(language==='hi'||/[अ-ह]/.test(question)||/\b(kitne|ketne|kitni|ketni)\b/.test(lower))
     ?`NISAR DIGITAL SERVICES के Live Catalogue में अभी कुल ${count.toLocaleString('en-IN')} सेवाएँ उपलब्ध हैं।`
     :(language==='te'||/[ఀ-౿]/.test(question))
     ?`NISAR DIGITAL SERVICES Live Catalogueలో ప్రస్తుతం మొత్తం ${count.toLocaleString('en-IN')} సేవలు ఉన్నాయి.`
@@ -143,61 +144,73 @@ app.post('/api/assistant/ask',async(q,s)=>{
    return s.json({answer,services:[]});
   }
 
-  const pvcIntent=/\bpvc\b|पीवीसी|పీవీసీ|பிவிசி|plastic card/i.test(lower);
-  const cardList=(Array.isArray(pvcCatalog)?pvcCatalog:[]).flatMap(g=>(g.cards||[]).map(name=>({name,category:g.category})));
+  // PVC card questions must be answered from the PVC catalogue, never from unrelated service matches.
+  const pvcIntent=/\bp\.?\s*v\.?\s*c\.?\b|पीवीसी|పీవీసీ|பிவிசி|plastic card/i.test(lower);
   if(pvcIntent){
-   const cardMatches=cardList.filter(x=>{
-    const n=x.name.toLowerCase();
-    const wantsVoter=/voter|epic|वोटर|मतदाता|ఓటరు|வாக்காளர்/.test(lower);
-    const wantsAadhaar=/aadhaar|aadhar|आधार|ఆధార్|ஆதார்/.test(lower);
-    const wantsPan=/\bpan\b|पैन|పాన్/.test(lower);
-    const wantsDl=/driving|licen[cs]e|\bdl\b|ड्राइविंग|లైసెన్స్/.test(lower);
-    const wantsRc=/\brc\b|vehicle registration|वाहन|వాహన/.test(lower);
-    const wantsRation=/ration|rice card|राशन|రేషన్/.test(lower);
-    const filters=[wantsVoter?/voter|epic/i.test(n):true,wantsAadhaar?/aadhaar/i.test(n):true,wantsPan?/\bpan\b/i.test(n):true,wantsDl?/driving licence/i.test(n):true,wantsRc?/vehicle registration/i.test(n):true,wantsRation?/ration|rice card/i.test(n):true];
-    return filters.every(Boolean);
-   });
-   const relevant=cardMatches.length?cardMatches:cardList;
-   const prompt=`You are NISAR DIGITAL SERVICES customer support. Reply in ${langName}, understanding Hinglish and transliterated Indian languages. Answer ONLY the customer's PVC card question. Do not mention or show Ration Card application services unless the customer explicitly asks for a Ration PVC card. Do not append unrelated services. 
-Customer question: ${question}
-Relevant PVC card catalogue: ${JSON.stringify(relevant.slice(0,20))}
-PVC order process: Open the NISAR website, go to PVC Cards / PVC Card Delivery, choose the exact card type, enter the required order details in the secure order form, select quantity, review the displayed price and submit the order. Do not collect Aadhaar numbers, card numbers, OTPs or passwords in chat.
-NISAR portal PVC order price: ₹300 per card. Clearly say this is the NISAR portal order price, not a government fee. If the user asks a general "how to apply PVC card" question, explain the process and ask which card type only at the end if necessary. Never list unrelated service directory records. Do not invent card-specific government fees or delivery dates.`;
+   const cards=(Array.isArray(pvcCatalog)?pvcCatalog:[]).flatMap(g=>(g.cards||[]).map(name=>({name,category:g.category})));
+   const cardRules=[
+    {rx:/\b(voter|votar|vote|epic)\b|वोटर|मतदाता|ఓటరు|வாக்காளர்/i,match:/voter id|digital epic/i},
+    {rx:/\b(aadhaar|aadhar)\b|आधार|ఆధార్|ஆதார்/i,match:/aadhaar/i},
+    {rx:/\bpan\b|पैन|పాన్/i,match:/^pan card/i},
+    {rx:/\b(driving|dl)\b|licen[cs]e|ड्राइविंग|లైసెన్స్/i,match:/driving licence/i},
+    {rx:/\b(rc|r\.c\.)\b|vehicle|registration certificate|वाहन|ఆర్సీ/i,match:/vehicle registration certificate/i},
+    {rx:/ration|rice card|राशन|రేషన్/i,match:/rice card|ration/i},
+    {rx:/ayushman|आयुष्मान|ఆయుష్మాన్/i,match:/ayushman bharat/i}
+   ];
+   const selected=cardRules.find(rule=>rule.rx.test(lower));
+   const relevant=selected?cards.filter(card=>selected.match.test(card.name)):cards.filter(card=>/^(Aadhaar|PAN|Voter ID|Driving Licence|Vehicle Registration Certificate)/i.test(card.name));
+   const cardName=selected?(relevant[0]?.name||'the requested card'):'PVC card';
+   const asksPrice=/(price|cost|charge|rate|paisa|paise|kitna|ketna|kitne|ketne|कितना|कीमत|दाम|पैसा|చార్జ్|ధర|விலை)/i.test(lower);
+   const asksHow=/how|apply|process|kaise|kese|karna|karein|karen|कैसे|आवेदन|अप्लाई|ఎలా|செய்வது/i.test(lower);
+   if(!selected && !asksPrice && !asksHow){
+    const answer=(language==='hi'||/[अ-ह]/.test(question))?'किस PVC कार्ड के बारे में जानकारी चाहिए—Aadhaar, PAN, Voter ID, Driving Licence या RC?':'Which PVC card do you need help with—Aadhaar, PAN, Voter ID, Driving Licence or RC?';
+    return s.json({answer,services:[]});
+   }
+   const processText='Open the PVC Cards / PVC Card Delivery section on the NISAR website. Choose the required card type, complete the order form, select quantity, review the amount shown and place the order. Do not send card numbers, Aadhaar numbers, OTPs or passwords in chat.';
+   const priceText='The NISAR website currently displays ₹300 per PVC card. This is the NISAR portal order price, not a government fee. Confirm the final amount shown in the PVC order screen before payment.';
+   const prompt=`You are a warm, natural NISAR DIGITAL SERVICES customer-support assistant. Reply in ${langName}; understand Hinglish, misspellings and transliterated Indian languages. Answer ONLY this customer's PVC card question. The customer asked: "${question}". Relevant PVC card type: ${cardName}. Matching PVC catalogue item(s): ${JSON.stringify(relevant.slice(0,3))}. Verified current website order flow: ${processText}. Verified current website PVC price shown in app.js: ${priceText}. If the customer asks how to apply, explain the steps clearly. If the customer asks price, state ₹300 per card and clearly distinguish portal order price from government fee. If no card type was specified, give the general process and ask which card type they want. Do not show unrelated services, especially Ration Card applications unless the customer explicitly asks for Ration PVC. Never claim to submit an application in chat. Never ask for sensitive numbers or OTPs.`;
    let answer=null;try{answer=await geminiGenerate(prompt)}catch(e){console.error('PVC assistant AI error:',e.message)}
-   if(!answer)answer=(language==='hi'||/[अ-ह]/.test(question))
-    ?'PVC कार्ड के लिए वेबसाइट में PVC Cards / PVC Card Delivery खोलें, अपना कार्ड प्रकार चुनें, ऑर्डर फॉर्म भरें, मात्रा चुनें और दिखाई गई कीमत देखकर ऑर्डर करें। पोर्टल ऑर्डर कीमत ₹300 प्रति कार्ड है। यह सरकारी फीस नहीं है।'
-    :'To order a PVC card, open PVC Cards / PVC Card Delivery on the website, select the card type, complete the order form, choose quantity and review the price. The NISAR portal order price is ₹300 per card; this is not a government fee.';
+   if(!answer){
+    const hi=language==='hi'||/[अ-ह]/.test(question);
+    answer=hi
+     ?`${selected?cardName+' के ':''}PVC कार्ड के लिए वेबसाइट में PVC Cards / PVC Card Delivery खोलें, कार्ड चुनें, ऑर्डर फॉर्म भरें, मात्रा चुनें और दिखाई गई कीमत देखकर ऑर्डर करें। वेबसाइट पर कीमत ₹300 प्रति कार्ड दिखाई गई है। यह NISAR पोर्टल ऑर्डर कीमत है, सरकारी फीस नहीं।`
+     :`To order ${selected?cardName+' ':''}PVC card, open PVC Cards / PVC Card Delivery, choose the card, complete the order form, select quantity and review the amount. The website currently displays ₹300 per card as the NISAR portal order price, not a government fee.`;
+   }
    return s.json({answer,services:[]});
   }
 
-  // Small talk and general questions go to Gemini without injecting unrelated service records.
+  // Add known abbreviations and transliterations before matching catalogue records.
+  let normalized=lower;
+  const aliases=[
+   [/\b(r\.?c\.?)\b/gi,'vehicle rc registration certificate'],
+   [/\b(voter|votar|vote|epic)\b|वोटर|मतदाता|ఓటరు|வாக்காளர்/gi,'voter id'],
+   [/\b(aadhaar|aadhar)\b|आधार|ఆధార్/gi,'aadhaar'],
+   [/\bpan\b|पैन|పాన్/gi,'pan card'],
+   [/\b(driving|dl)\b|licen[cs]e|ड्राइविंग/gi,'driving licence'],
+   [/ration|rice card|राशन/gi,'ration card'],
+   [/ayushman|आयुष्मान/gi,'ayushman card'],
+   [/passport|पासपोर्ट/gi,'passport']
+  ];
+  for(const [rx,repl] of aliases){rx.lastIndex=0;if(rx.test(lower))normalized+=' '+repl}
+  const stop=new Set(['how','what','where','when','why','who','is','are','the','a','an','to','for','of','and','can','i','you','me','my','your','please','tell','about','apply','application','process','kaise','kese','karna','kare','karen','hai','h','batao','bataye','chahiye','kya','kitna','ketna','kitne','ketne','price','paisa','paise','cost','charge','charges','rate','ka','ki','ke','mujhe','mera','mere','iska','uska','batao','बताओ','बताएं','कैसे','है','क्या','मुझे','कितना','कितने','कीमत','दाम','पैसा']);
+  const terms=[...new Set(normalized.replace(/[^a-z0-9\s-]/g,' ').split(/\s+/).filter(w=>w.length>1&&!stop.has(w)))];
   const smallTalk=/^(hi|hello|hey|namaste|नमस्ते|हाय|हेलो|how are you|आप कैसे हैं|कैसे हो|kaise ho|kese ho|aap kaun ho|who are you|आप कौन हैं|where are you from|आप कहाँ से हैं|aap kaha se ho)[?.! ]*$/i.test(lower);
-  const stop=new Set(['how','what','where','when','why','who','is','are','the','a','an','to','for','of','and','can','i','you','me','my','your','please','tell','about','apply','application','process','kaise','kese','karna','kare','karen','hai','h','batao','bataye','chahiye','kya','kaise','करना','कैसे','है','क्या','बताएं','बताओ','मुझे','कृपया','की','का','के','में','हैं','हो','हूँ','है?','सेवा','सर्विस','जानकारी','price','charges','cost']);
-  const aliases=[[/voter|votar|vote|epic|वोटर|मतदाता|ఓటరు|வாக்காளர்/gi,'voter id'],[/aadhaar|aadhar|आधार|ఆధార్/gi,'aadhaar'],[/pan card|पैन|పాన్/gi,'pan card'],[/driving licence|driving license|ड्राइविंग लाइसेंस/gi,'driving licence'],[/ration|rice card|राशन/gi,'ration card'],[/ayushman|आयुष्मान/gi,'ayushman card'],[/passport|पासपोर्ट/gi,'passport']];
-  let normalized=lower;for(const [rx,repl] of aliases){rx.lastIndex=0;if(rx.test(lower))normalized+=' '+repl}
-  const terms=[...new Set(normalized.replace(/[^a-z0-9\s-]/g,' ').split(/\s+/).filter(w=>w.length>2&&!stop.has(w)))];
-  const serviceIntent=!smallTalk && terms.some(w=>liveCatalog.some(x=>(String(x.name||'')+' '+String(x.category||'')).toLowerCase().includes(w)));
   let matches=[];
-  if(serviceIntent){
+  if(!smallTalk && terms.length){
    const ranked=liveCatalog.map(item=>{
-    const n=String(item.name||'').toLowerCase(),c=String(item.category||'').toLowerCase();
-    let score=0;for(const term of terms){if(n.includes(term))score+=10;if(c.includes(term))score+=3}
+    const name=String(item.name||'').toLowerCase(),category=String(item.category||'').toLowerCase();
+    let score=0;
+    for(const term of terms){if(name.includes(term))score+=12;if(category.includes(term))score+=2}
     return {item,score};
    }).filter(x=>x.score>=10).sort((a,b)=>b.score-a.score);
-   // Only return close, directly relevant matches; never pad with unrelated services.
-   const best=ranked.length?ranked[0].score:0;
-   matches=ranked.filter(x=>x.score>=Math.max(10,best-3)).slice(0,5).map(x=>x.item);
+   const best=ranked[0]?.score||0;
+   matches=ranked.filter(x=>x.score>=Math.max(10,best-2)).slice(0,4).map(x=>x.item);
   }
-  const serviceContext=matches.map(item=>({name:item.name,category:item.category,scope:item.scope||'',entryCharge:feeFor(item),registrationFee:Number(item.registrationFee||0),registrationFeeType:item.registrationFeeType||'',note:item.note||'',status:item.status||''}));
-  const prompt=`You are the NISAR DIGITAL SERVICES customer-support assistant. Reply in ${langName}; understand Hinglish, misspellings and transliterated Indian languages. Be natural and helpful for greetings and ordinary questions (for example "How are you?", "Who are you?", "Where are you from?"). For a service question, answer only the exact service asked about using the matching live records below. Do not dump all services or add unrelated cards/services. If no matching record exists, say you cannot confirm and ask one short clarifying question; never guess. 
-Matching live catalogue records: ${JSON.stringify(serviceContext)}
-Fees: use only the exact entryCharge shown for a matched record. If no record is matched, do not quote a price. If entryCharge is absent, the NISAR default portal fee is ₹30; explicit zero is free. Mention a one-time registration fee only when registrationFee is greater than zero and registrationFeeType is one-time. Never show internal commissions. Do not invent government fees, eligibility, documents, URLs or deadlines. Explain that application completion takes place on the destination portal when applicable.
-Customer message: ${question}`;
+  const context=matches.map(item=>({name:item.name,category:item.category,scope:item.scope||'',entryCharge:feeFor(item),registrationFee:Number(item.registrationFee||0),registrationFeeType:item.registrationFeeType||'',note:item.note||'',status:item.status||''}));
+  const prompt=`You are the NISAR DIGITAL SERVICES customer-support assistant. Speak naturally and helpfully, like a patient human support agent. Reply in ${langName}; understand Hinglish, misspellings and transliterated Indian languages. The customer's exact message is: "${question}". If it is ordinary conversation/greeting, answer naturally and do not force a service answer. If it is a service question, use ONLY the directly relevant catalogue records below; do not list unrelated services or categories. Matching records: ${JSON.stringify(context)}. If no matching record exists, say you cannot verify the exact details and ask one short clarifying question. For price questions, answer only with the matching service's exact entryCharge; if no matching service or charge exists, do not guess. If entryCharge is absent, use the portal's default fee ₹30; if entryCharge is explicitly 0, say free. Mention registrationFee only when it is greater than zero and registrationFeeType is one-time. Never disclose commissions. Do not invent government charges, eligibility, required documents, URLs or deadlines. Do not claim that this chat submits an application. Never answer a price question with the total service count.`;
   let answer=null;try{answer=await geminiGenerate(prompt)}catch(e){console.error('NISAR assistant AI error:',e.message)}
-  if(!answer)answer=(language==='hi'||/[अ-ह]/.test(question))
-   ?'माफ़ कीजिए, अभी इस सवाल का सत्यापित जवाब उपलब्ध नहीं है। कृपया सेवा का पूरा नाम बताइए या थोड़ी देर बाद फिर कोशिश कीजिए।'
-   :'Sorry, I cannot verify an answer to that question right now. Please share the exact service name or try again shortly.';
-  return s.json({answer,services:matches.map(item=>({name:item.name,category:item.category,entryCharge:feeFor(item)}))});
+  if(!answer)answer=(language==='hi'||/[अ-ह]/.test(question))?'माफ़ कीजिए, इस सवाल का सही रिकॉर्ड अभी नहीं मिला। कृपया सेवा का पूरा नाम बताइए ताकि मैं गलत जानकारी न दूँ।':'Sorry, I could not verify that detail from the live catalogue. Please share the exact service name so I do not give you incorrect information.';
+  return s.json({answer,services:[]});
  }catch(e){console.error('NISAR assistant error:',e&&e.stack||e);return s.status(503).json({message:'Service assistant is temporarily unavailable. Please try again.'});}
 });
 

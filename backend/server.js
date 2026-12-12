@@ -5,6 +5,7 @@ const catalog=require('./services.json'),pvcCatalog=require('./pvc-catalog.json'
 app.use(cors());app.use(express.json({limit:'1mb'}));
 if(!process.env.DATABASE_URL) console.warn('WARNING: DATABASE_URL missing; API will not start.');
 const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_URL?{rejectUnauthorized:false}:false,max:5,idleTimeoutMillis:30000,connectionTimeoutMillis:15000});
+pool.on('error',err=>console.error('Unexpected PostgreSQL idle-client error:',err&&err.stack||err));
 const defaults={partners:[],wallet:{requests:[],wallets:{},commissionBalances:{},history:[],pvcFormFeesPaid:{}},services:[],resets:[],catalog:[],emailOtps:[],pvcOrders:[]};
 function pvcAadhaarKey(){const v=String(process.env.PVC_AADHAAR_ENCRYPTION_KEY||'');if(!/^[0-9a-fA-F]{64}$/.test(v))throw new Error('PVC_AADHAAR_ENCRYPTION_KEY must be a 64-character hex key.');return Buffer.from(v,'hex');}
 function encryptAadhaar(value){const iv=crypto.randomBytes(12),cipher=crypto.createCipheriv('aes-256-gcm',pvcAadhaarKey(),iv);const data=Buffer.concat([cipher.update(value,'utf8'),cipher.final()]);return {iv:iv.toString('base64'),tag:cipher.getAuthTag().toString('base64'),data:data.toString('base64')};}
@@ -41,13 +42,14 @@ async function getCatalog(){
   // records, and restore missing bundled entries without replacing unrelated records.
   const saved=await getState('catalog');
   let merged=Array.isArray(saved)?saved.slice():[];
-  const excludedIds=new Set(['new-2501','new-2502']);
-  const excludedNames=new Set(['andhra pradesh electricity bill payment — apepdcl','andhra pradesh electricity bill payment — apspdcl']);
+  const excludedIds=new Set(['new-2501','new-2502','new-2503','new-2505','new-20261212-05']);
+  const excludedNames=new Set(['andhra pradesh electricity bill payment — apepdcl','andhra pradesh electricity bill payment — apspdcl','electricity bill payment — aptoonline (apspdcl / tgspdcl)','billdesk — bharat connect bill payment information','southern power distribution']);
   merged=merged.filter(x=>!excludedIds.has(String(x&&x.id||''))&&!excludedNames.has(String(x&&x.name||'').trim().toLowerCase()));
-  const releaseIds=new Set(['new-20261212-05','new-20261212-06','new-20261212-11','new-20261212-12','new-20261212-13','new-20261212-sp01','new-20261212-gsws01','new-2501','new-2502','new-2503','new-2505']);
+  const releaseIds=new Set(['new-20261212-06','new-20261212-11','new-20261212-12','new-20261212-13','new-20261212-sp01','new-20261212-gsws01','new-20261212-ap-billdesk01','new-2501','new-2502']);
   const bundled=Array.isArray(catalog.services)?catalog.services:[];
   for(const item of bundled){
     const id=String(item&&item.id||'');
+    if(excludedIds.has(id))continue;
     const name=String(item&&item.name||'').trim().toLowerCase();
     const index=merged.findIndex(x=>String(x&&x.id||'')===id || (name&&String(x&&x.name||'').trim().toLowerCase()===name));
     if(index>=0){if(releaseIds.has(id))merged[index]={...merged[index],...item};}
@@ -387,4 +389,4 @@ app.post('/api/admin/partners/:partnerId/disable',admin,async(q,s)=>{let status=
 app.post('/api/admin/partners/:partnerId/enable',admin,async(q,s)=>{let status='';await updateState('partners',a=>{let p=a.find(x=>x.partnerId===q.params.partnerId);if(!p){status='missing';return a}if(p.status!=='Disabled'){status='invalid';return a}p.status='Approved';p.enabledAt=new Date().toISOString();status='ok';return a});if(status==='missing')return s.status(404).json({message:'Partner not found'});if(status==='invalid')return s.status(409).json({message:'Partner is not disabled'});s.json({message:'Partner account enabled. Existing Partner ID and password remain unchanged.'})});
 app.use('/api',(q,s)=>s.status(404).json({message:'API route not found'}));app.use((e,q,s,n)=>{console.error(e);s.status(500).json({message:'Internal server error'})});
 const PORT=process.env.PORT||3000;
-initDb().then(()=>app.listen(PORT,()=>console.log('NISAR API connected to PostgreSQL and listening on '+PORT))).catch(e=>{console.error('Database initialization failed:',e.message);process.exit(1)});
+initDb().then(()=>app.listen(PORT,()=>console.log('NISAR API connected to PostgreSQL and listening on '+PORT))).catch(e=>{console.error('Database initialization failed:',e&&e.stack||e);process.exit(1)});

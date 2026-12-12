@@ -60,7 +60,7 @@ function hash(p,s){return crypto.scryptSync(p,s,64).toString('hex')}
 function tokenFor(id){if(!process.env.AUTH_SECRET)throw Error('AUTH_SECRET is not configured');const payload=Buffer.from(JSON.stringify({id,exp:Date.now()+7*86400000})).toString('base64url');const sig=crypto.createHmac('sha256',process.env.AUTH_SECRET).update(payload).digest('base64url');return payload+'.'+sig}
 async function partnerAuth(req,res,next){try{if(!process.env.AUTH_SECRET)throw Error('AUTH_SECRET missing');const t=(req.get('authorization')||'').replace(/^Bearer\s+/i,'');const [p,sig]=t.split('.');if(!p||!sig)throw Error();const expected=crypto.createHmac('sha256',process.env.AUTH_SECRET).update(p).digest('base64url');if(sig.length!==expected.length||!crypto.timingSafeEqual(Buffer.from(sig),Buffer.from(expected)))throw Error();const x=JSON.parse(Buffer.from(p,'base64url').toString());if(x.exp<Date.now())throw Error();const partner=(await getPartners()).find(a=>a.partnerId===x.id&&a.status==='Approved');if(!partner)throw Error();req.partner=partner;next()}catch{return res.status(401).json({message:'Please login again with your approved Partner ID and password.'})}}
 function officialUrl(service){const n=String(typeof service==='string'?service:service?.name||'').toLowerCase();const configured=typeof service==='object'&&service?String(service.officialUrl||''):'';if(/^https:\/\//i.test(configured))return configured;if(/pm.?fasal|fasal bima|crop insurance/.test(n))return 'https://pmfby.gov.in/';if(/agristack|apfr|farmer registry.*andhra/.test(n))return 'https://apfr.agristack.gov.in/farmer-registry-ap/#/';if(/flight|air ticket/.test(n))return 'https://www.air.irctc.co.in/';if(/apsrtc|andhra.*bus/.test(n))return 'https://www.apsrtconline.in/oprs-web/guest/home.do?h=1';if(/tgsrtc|telangana.*bus/.test(n))return 'https://tgsrtc.telangana.gov.in/';if(/tnstc|tamil.*bus/.test(n))return 'https://www.tnstc.in/';return 'https://igod.gov.in/'}
-function feeFor(service){if(Number.isFinite(Number(service.entryCharge)))return Math.max(0,Number(service.entryCharge));return ['official-directory','official-information'].includes(String(service.linkType||''))?0:30}
+function feeFor(service){if(Number.isFinite(Number(service.entryCharge)))return Math.max(0,Number(service.entryCharge));return 30}
 function commissionFor(role,charge,service){const r=String(role||'').trim().toLowerCase();if(Number.isFinite(Number(service?.retailerCommission))||Number.isFinite(Number(service?.distributorCommission)))return r==='retailer'?Number(service.retailerCommission||0):r==='distributor'?Number(service.distributorCommission||0):0;return Number(charge)>0?(r==='retailer'?3:r==='distributor'?5:0):0}
 function commissionBalanceFor(d,m){return Number((d.commissionBalances||{})[String(m)]||0)}
 async function sendEmail(to,subject,textBody){
@@ -128,11 +128,22 @@ app.post('/api/assistant/ask',async(q,s)=>{
   const language=String((q.body||{}).language||'').toLowerCase();
   const languageName=NDS_LANGUAGES[language]||'the same language used by the customer';
   if(question.length<2)return s.status(400).json({message:'Please type a service question.'});
-
-  // Read the latest catalogue from PostgreSQL for every question. Admin/catalogue
-  // additions therefore become available to the assistant without a ZIP redeploy.
   const liveCatalog=await getCatalog();
   const lower=question.toLowerCase();
+  const countIntent=/(total|how many|number of|count|कितने|कुल|कितनी|कितना|kitne|ketne|kitna|ketna|kitni|ketni|enni|ఎన్ని|మొత్తం|எத்தனை)\s*(services?|service|सेवाएं|सेवाएँ|सर्विसेस?|सर्विस|సేవలు|சேவைகள்)?/.test(lower)
+    || /(services?|service|सर्विसेस?|सेवाएं|सेवाएँ|సేవలు|சேவைகள்).*(total|count|कितने|कुल|kitne|ketne|kitna|ketna|ఎన్ని|மொத்தம்)/.test(lower);
+  if(countIntent){
+    const count=liveCatalog.length;
+    const answer=(language==='hi'||/[अ-ह]/.test(question)||/\b(kitne|ketne|kitna|ketna|kitni|ketni)\b/.test(lower))
+      ?`NISAR DIGITAL SERVICES पोर्टल पर अभी कुल ${count.toLocaleString('en-IN')} सेवाएँ उपलब्ध हैं।`
+      :(language==='te'||/[ఀ-౿]/.test(question))
+      ?`NISAR DIGITAL SERVICES పోర్టల్‌లో ప్రస్తుతం మొత్తం ${count.toLocaleString('en-IN')} సేవలు అందుబాటులో ఉన్నాయి.`
+      :`NISAR DIGITAL SERVICES currently has ${count.toLocaleString('en-IN')} services in its live catalogue.`;
+    return s.json({answer,services:[]});
+  }
+
+  const flightIntent=/(flight|air ticket|airline|విమాన|విమాన టికెట్|ఫ్లైట్|फ्लाइट|हवाई टिकट)/i.test(question);
+  const busIntent=/(bus|బస్సు|बस|பேருந்து)/i.test(question);
   const aliases=[
    [/voter|votar|vote|epic|मतदाता|वोटर|ఓటరు|వోటర్|வாக்காளர்|ಮತದಾರ|ভোটার|ووٹر/gi,'voter id'],
    [/pvc|পি ভি সি|पीवीसी|పీవీసీ|பிவிசி/gi,'pvc card'],
@@ -145,60 +156,60 @@ app.post('/api/assistant/ask',async(q,s)=>{
   ];
   let normalized=lower;
   for(const [pattern,replacement] of aliases)if(pattern.test(lower))normalized+=' '+replacement;
-  const stop=new Set(['how','what','where','when','for','the','and','can','get','apply','please','tell','about','service','information','need','want','process','करना','कैसे','क्या','है','बताओ','जानकारी','kaise','kese','karna','hai','h','batao','chahiye','price','charges','cost','apply']);
+  const stop=new Set(['how','what','where','when','for','the','and','can','get','apply','please','tell','about','service','services','information','need','want','process','करना','कैसे','क्या','है','बताओ','जानकारी','kaise','kese','karna','hai','h','batao','chahiye','price','charges','cost','apply','total']);
   const terms=[...new Set(normalized.replace(/[^a-z0-9\s-]/g,' ').split(/\s+/).filter(w=>w.length>1&&!stop.has(w)))];
-
+  const genericServiceQuestion=terms.length===0 || /^(all|list|show)\s*(the\s*)?(services?|service)$/i.test(lower);
+  if(genericServiceQuestion){
+    const answer=language==='hi'||/\b(kitne|ketne|kitna|ketna)\b/.test(lower)
+      ?'हमारे पोर्टल पर कई श्रेणियों में सेवाएँ उपलब्ध हैं। आप किस सेवा या श्रेणी के बारे में जानना चाहते हैं—जैसे Aadhaar, PAN, Voter ID, PVC Card, Flight Booking या राज्य सेवाएँ?'
+      :'Our portal has services across several categories. Which specific service or category would you like to know about—for example Aadhaar, PAN, Voter ID, PVC Cards, Flight Booking or state services?';
+    return s.json({answer,services:[]});
+  }
+  const candidateCatalog=flightIntent
+    ?liveCatalog.filter(item=>/flight booking services/i.test(String(item.category||'')) || /flight|air ticket|irctc air/i.test(String(item.name||'')))
+    :busIntent
+    ?liveCatalog.filter(item=>/bus/i.test(String(item.name||'')) || /bus/i.test(String(item.category||'')))
+    :liveCatalog;
   const scoreItem=item=>{
    const name=String(item.name||'').toLowerCase(),cat=String(item.category||'').toLowerCase(),note=String(item.note||'').toLowerCase();
    let score=0;
-   for(const t of terms){if(name.includes(t))score+=7;if(cat.includes(t))score+=3;if(note.includes(t))score+=1;}
-   if(lower.includes(name)&&name.length>2)score+=12;
-   if(/pvc/.test(lower)&&/voter|epic/.test(lower)&&/voter|epic/.test(name))score+=25;
+   for(const t of terms){if(name.includes(t))score+=12;if(cat.includes(t))score+=2;if(note.includes(t))score+=0.1;}
+   if(lower.includes(name)&&name.length>2)score+=25;
+   if(flightIntent && (/flight|air ticket|irctc air/.test(name)||/flight booking services/.test(cat)))score+=30;
+   if(busIntent && /bus/.test(name))score+=30;
+   if(/pvc/.test(lower)&&/voter|epic/.test(lower)&&/voter|epic/.test(name))score+=30;
    return score;
   };
-  const matches=liveCatalog.map(item=>({item,score:scoreItem(item)}))
-   .filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,6).map(x=>x.item);
-
-  const pvcMatches=(Array.isArray(pvcCatalog)?pvcCatalog:[])
-   .flatMap(group=>(group.cards||[]).map(card=>({category:group.category,name:card})))
-   .filter(card=>{
-    const n=card.name.toLowerCase();
-    return terms.some(t=>n.includes(t)) || (/pvc/.test(lower)&&/voter|epic/.test(lower)&&/voter|epic/.test(n));
-   }).slice(0,8);
-
+  let ranked=candidateCatalog.map(item=>({item,score:scoreItem(item)})).filter(x=>x.score>=8).sort((a,b)=>b.score-a.score);
+  if(flightIntent)ranked=ranked.filter(x=>/flight|air ticket|irctc air/i.test(String(x.item.name||'')) || /flight booking services/i.test(String(x.item.category||'')));
+  if(busIntent)ranked=ranked.filter(x=>/bus/i.test(String(x.item.name||'')) || /bus/i.test(String(x.item.category||'')));
+  const matches=ranked.slice(0,8).map(x=>x.item);
   const serviceContext=matches.map(item=>({
    id:item.id,name:item.name,category:item.category,scope:item.scope||'',
-   entryCharge:feeFor(item),
-   registrationFee:Number(item.registrationFee||0),
+   entryCharge:feeFor(item),registrationFee:Number(item.registrationFee||0),
    registrationFeeType:item.registrationFeeType||'',
-   retailerCommission:Number(item.retailerCommission||0),
-   distributorCommission:Number(item.distributorCommission||0),
-   linkType:item.linkType||'',note:item.note||'',status:item.status||'',
-   linkNote:item.linkNote||''
+   linkType:item.linkType||'',note:item.note||'',status:item.status||'',linkNote:item.linkNote||''
   }));
-  const pvcContext=pvcMatches.map(item=>({name:item.name,category:item.category,customerPriceINR:300,orderFlow:'Login as Retailer/Distributor, open PVC Card Services, choose the card, enter the requested details, choose quantity, and place the order.'}));
-
-  const prompt=`You are the helpful customer-support AI for NISAR DIGITAL SERVICES, an India-wide government and digital services portal.
-LANGUAGE: Reply only in ${languageName}. Detect the customer's language and reply naturally in that language. The customer may use Hindi, Hinglish, Telugu, Urdu, Malayalam, Tamil, Kannada, Marathi, Bengali, Punjabi or English. Never reply in English when the customer asks in Hindi/Hinglish or another supported language.
-BE USEFUL: Answer the actual question directly. Explain service purpose, how to find it on the NISAR website, general application steps, and documents only when supported by the catalogue. For vague questions, ask one concise clarifying question.
-LIVE SERVICE CATALOGUE: The following records were read from the current live catalogue/database for this request. Treat them as the source of truth for NISAR service names and portal charges. New services added to the live catalogue should be used automatically.
-SERVICE RECORDS: ${JSON.stringify(serviceContext)}
-PVC CARD CATALOGUE: ${JSON.stringify(pvcContext)}
-PVC ORDER PRICE: The NISAR website's current PVC order interface charges ₹300 per card, with quantity multiplied by ₹300. Tell the customer the exact amount and explain that the price shown is the NISAR portal order price, not a government fee. Do not invent other PVC prices. For Voter ID PVC: explain that the customer/partner should log in, open the PVC Card Services section, choose 'Voter ID Card (Digital EPIC Card)', fill in the order form, select quantity and place the order. The order interface displays ₹300 per card. Do not ask the customer to send their EPIC number, Aadhaar number, OTP, password or personal documents in this chat.
-CHARGES: For each matched service, state the NISAR portal entry charge from entryCharge. If registrationFee is greater than zero, clearly say it is a one-time first-use fee only when registrationFeeType indicates one-time; otherwise describe only as the listed registration fee. Retailer/distributor commission is internal partner information and should not be described as a customer discount or added to the customer price. If the catalogue has no confirmed charge, say the portal charge is not listed/confirmed; do not guess. Government department fees are separate and only state them if explicitly present in the supplied record.
-APPLICATION SAFETY: Do not claim that NISAR automatically submits an application to a government department or generates an official government certificate unless the supplied record explicitly confirms that capability. Do not invent eligibility, deadlines, required documents, government fees, guarantees or processing times. Never request Aadhaar number, OTP, password, bank details, full card numbers or other secrets in chat. Do not expose direct application URLs; explain that the customer should use the permitted service flow on the portal.
-RESPONSE STYLE: Give practical step-by-step guidance, short headings/bullets, and answer price questions with exact rupee amounts when supported. If no exact service match is found, ask for the exact service name and state. Do not say that the AI service is unavailable unless the model call actually fails. No application is submitted by this chat.
+  const pvcContext=(Array.isArray(pvcCatalog)?pvcCatalog:[])
+   .flatMap(group=>(group.cards||[]).map(card=>({category:group.category,name:card})))
+   .filter(card=>terms.some(t=>card.name.toLowerCase().includes(t)) || (/pvc/.test(lower)&&/voter|epic/.test(lower)&&/voter|epic/.test(card.name.toLowerCase())))
+   .slice(0,8).map(item=>({name:item.name,category:item.category,customerPriceINR:300}));
+  const prompt=`You are NISAR DIGITAL SERVICES customer-support assistant. Reply in ${languageName}; detect and follow the customer's actual language, including Hinglish typed in Latin script.
+Answer only the exact topic asked. Do not dump the full catalogue or unrelated services. If the user asks flight booking, return only flight booking matches below, never bus or unrelated entries. If one service is asked, answer only that service. If no match, ask one short clarifying question; do not guess.
+LIVE MATCHED SERVICE RECORDS: ${JSON.stringify(serviceContext)}
+PVC MATCHES: ${JSON.stringify(pvcContext)}
+CHARGES: Each matched service has a NISAR portal entry charge of the exact entryCharge value shown. Missing catalogue entry charges use the NISAR default portal charge of ₹30. Never claim ₹0 unless the record explicitly has entryCharge:0. The IRCTC Air service portal charge is ₹100. Never borrow prices from another service. Mention first-use registration fee only if registrationFee is explicitly greater than zero and registrationFeeType says one-time. Do not disclose internal retailer/distributor commission.
+PVC: Voter ID PVC card order is through login > PVC Card Services > Voter ID Card (Digital EPIC Card) > fill the portal order form > select quantity > place order. NISAR portal PVC order price is ₹300 per card, not a government fee. Do not ask for Aadhaar/EPIC numbers or OTP in chat.
+Give concise steps and exact portal prices. Do not invent government fees, documents, eligibility or deadlines. Do not claim that this chat submits applications. Do not expose direct URLs.
 Customer question: ${question}`;
   let answer=null;
   try{answer=await geminiGenerate(prompt);}catch(aiError){console.error('NISAR Gemini assistant generation failed:',aiError.message);}
   if(!answer){
-   answer=language==='hi'
-    ?'माफ़ कीजिए, अभी AI जवाब सेवा से उत्तर नहीं मिल पाया। कृपया थोड़ी देर बाद फिर पूछें। आपका आवेदन इस चैट से जमा नहीं हुआ है।'
-    :language==='te'
-    ?'క్షమించండి, ప్రస్తుతం AI సమాధానం అందుబాటులో లేదు. కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి. ఈ చాట్ ద్వారా దరఖాస్తు సమర్పించబడలేదు.'
-    :'Sorry, the AI reply service did not return an answer just now. Please try again shortly. No application has been submitted through this chat.';
+   answer=language==='hi'?'माफ़ कीजिए, अभी AI जवाब सेवा से उत्तर नहीं मिल पाया। कृपया थोड़ी देर बाद फिर पूछें।'
+    :language==='te'?'క్షమించండి, ప్రస్తుతం AI సమాధానం అందుబాటులో లేదు. కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.'
+    :'Sorry, the AI reply service did not return an answer just now. Please try again shortly.';
   }
-  s.json({answer,services:matches.map(item=>({name:item.name,category:item.category}))});
+  s.json({answer,services:matches.map(item=>({name:item.name,category:item.category,entryCharge:feeFor(item)}))});
  }catch(e){console.error('NISAR assistant error:',e&&e.stack||e);s.status(503).json({message:'Service assistant is temporarily unavailable. Please try again or contact support.'});}
 });
 

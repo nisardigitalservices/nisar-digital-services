@@ -128,42 +128,78 @@ app.post('/api/assistant/ask',async(q,s)=>{
   const language=String((q.body||{}).language||'').toLowerCase();
   const languageName=NDS_LANGUAGES[language]||'the same language used by the customer';
   if(question.length<2)return s.status(400).json({message:'Please type a service question.'});
-  const lower=question.toLowerCase();
-  const aliases={'पैन':'pan','पैन कार्ड':'pan','pan card':'pan','ఆధార్':'aadhaar','ఆధార్ కార్డు':'aadhaar','ఆధार':'aadhaar','आधार कार्ड':'aadhaar','رشن کارڈ':'ration card','राशन कार्ड':'ration card','వోటర్':'voter','वोटर':'voter','वोटर कार्ड':'voter','ड्राइविंग लाइसेंस':'driving licence','లైసెన్స్':'licence','आयुष्मान':'ayushman','కిసాన్':'farmer','किसान':'farmer','पासपोर्ट':'passport','జనన ధృవీకరణ పత్రం':'birth certificate','जन्म प्रमाण पत्र':'birth certificate','मृत्यु प्रमाण पत्र':'death certificate'};
-  let normalized=lower;
-  for(const [a,b] of Object.entries(aliases))if(lower.includes(a))normalized+=' '+b;
-  const stop=new Set(['how','what','where','when','for','the','and','can','get','apply','please','tell','about','service','information','need','want','process','करना','कैसे','क्या','है','बताओ','जानकारी']);
-  const terms=normalized.replace(/[^a-z0-9\s-]/g,' ').split(/\s+/).filter(w=>w.length>2&&!stop.has(w));
+
+  // Read the latest catalogue from PostgreSQL for every question. Admin/catalogue
+  // additions therefore become available to the assistant without a ZIP redeploy.
   const liveCatalog=await getCatalog();
-  const matches=liveCatalog.map(item=>{
-   const name=String(item.name||'').toLowerCase(),cat=String(item.category||'').toLowerCase();let score=0;
-   for(const t of terms){if(name.includes(t))score+=4;if(cat.includes(t))score+=2;}
-   if(lower.includes(name)&&name.length>2)score+=8;
-   return {item,score};
-  }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,4).map(x=>x.item);
-  const context=matches.map(x=>({name:x.name,category:x.category,note:x.note||'',scope:x.scope||'',status:x.status||'',linkNote:x.linkNote||''}));
-  const prompt=`You are NISAR Digital Services customer-support assistant for an India-wide government/digital service directory. Reply ONLY in ${languageName}. The customer's message may be in any of the ten supported languages; detect it and use that language even if the language setting differs. Explain clearly and politely. Identify the exact service from the supplied catalogue context. Explain the likely documents and steps, but distinguish general preparation from officially confirmed requirements. Never invent eligibility, fees, documents, deadlines, or guarantees. If exact documents depend on state/department/service variant, say so and ask one short clarifying question. Do not request Aadhaar number, OTP, password, bank details or other secrets. Do not claim to submit applications or generate official certificates. Do not provide direct application URLs; say links are available only in the portal's permitted paid flow. If no exact match exists, ask the customer to type the exact service name and state. Keep the answer useful and structured with short headings/bullets. Catalogue context (source of truth): ${JSON.stringify(context)}. Customer question: ${question}`;
+  const lower=question.toLowerCase();
+  const aliases=[
+   [/voter|votar|vote|epic|मतदाता|वोटर|ఓటరు|వోటర్|வாக்காளர்|ಮತದಾರ|ভোটার|ووٹر/gi,'voter id'],
+   [/pvc|পি ভি সি|पीवीसी|పీవీసీ|பிவிசி/gi,'pvc card'],
+   [/aadhaar|aadhar|आधार|ఆధార్|ஆதார்|ಆಧಾರ್/gi,'aadhaar'],
+   [/pan card|pan|पैन|పాన్/gi,'pan card'],
+   [/driving licence|driving license|dl|ड्राइविंग लाइसेंस|డ్రైవింగ్ లైసెన్స్/gi,'driving licence'],
+   [/ration|rice card|राशन|రేషన్/gi,'ration card'],
+   [/ayushman|आयुष्मान|ఆయుష్మాన్/gi,'ayushman card'],
+   [/passport|पासपोर्ट|పాస్‌పోర్ట్/gi,'passport']
+  ];
+  let normalized=lower;
+  for(const [pattern,replacement] of aliases)if(pattern.test(lower))normalized+=' '+replacement;
+  const stop=new Set(['how','what','where','when','for','the','and','can','get','apply','please','tell','about','service','information','need','want','process','करना','कैसे','क्या','है','बताओ','जानकारी','kaise','kese','karna','hai','h','batao','chahiye','price','charges','cost','apply']);
+  const terms=[...new Set(normalized.replace(/[^a-z0-9\s-]/g,' ').split(/\s+/).filter(w=>w.length>1&&!stop.has(w)))];
+
+  const scoreItem=item=>{
+   const name=String(item.name||'').toLowerCase(),cat=String(item.category||'').toLowerCase(),note=String(item.note||'').toLowerCase();
+   let score=0;
+   for(const t of terms){if(name.includes(t))score+=7;if(cat.includes(t))score+=3;if(note.includes(t))score+=1;}
+   if(lower.includes(name)&&name.length>2)score+=12;
+   if(/pvc/.test(lower)&&/voter|epic/.test(lower)&&/voter|epic/.test(name))score+=25;
+   return score;
+  };
+  const matches=liveCatalog.map(item=>({item,score:scoreItem(item)}))
+   .filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,6).map(x=>x.item);
+
+  const pvcMatches=(Array.isArray(pvcCatalog)?pvcCatalog:[])
+   .flatMap(group=>(group.cards||[]).map(card=>({category:group.category,name:card})))
+   .filter(card=>{
+    const n=card.name.toLowerCase();
+    return terms.some(t=>n.includes(t)) || (/pvc/.test(lower)&&/voter|epic/.test(lower)&&/voter|epic/.test(n));
+   }).slice(0,8);
+
+  const serviceContext=matches.map(item=>({
+   id:item.id,name:item.name,category:item.category,scope:item.scope||'',
+   entryCharge:feeFor(item),
+   registrationFee:Number(item.registrationFee||0),
+   registrationFeeType:item.registrationFeeType||'',
+   retailerCommission:Number(item.retailerCommission||0),
+   distributorCommission:Number(item.distributorCommission||0),
+   linkType:item.linkType||'',note:item.note||'',status:item.status||'',
+   linkNote:item.linkNote||''
+  }));
+  const pvcContext=pvcMatches.map(item=>({name:item.name,category:item.category,customerPriceINR:300,orderFlow:'Login as Retailer/Distributor, open PVC Card Services, choose the card, enter the requested details, choose quantity, and place the order.'}));
+
+  const prompt=`You are the helpful customer-support AI for NISAR DIGITAL SERVICES, an India-wide government and digital services portal.
+LANGUAGE: Reply only in ${languageName}. Detect the customer's language and reply naturally in that language. The customer may use Hindi, Hinglish, Telugu, Urdu, Malayalam, Tamil, Kannada, Marathi, Bengali, Punjabi or English. Never reply in English when the customer asks in Hindi/Hinglish or another supported language.
+BE USEFUL: Answer the actual question directly. Explain service purpose, how to find it on the NISAR website, general application steps, and documents only when supported by the catalogue. For vague questions, ask one concise clarifying question.
+LIVE SERVICE CATALOGUE: The following records were read from the current live catalogue/database for this request. Treat them as the source of truth for NISAR service names and portal charges. New services added to the live catalogue should be used automatically.
+SERVICE RECORDS: ${JSON.stringify(serviceContext)}
+PVC CARD CATALOGUE: ${JSON.stringify(pvcContext)}
+PVC ORDER PRICE: The NISAR website's current PVC order interface charges ₹300 per card, with quantity multiplied by ₹300. Tell the customer the exact amount and explain that the price shown is the NISAR portal order price, not a government fee. Do not invent other PVC prices. For Voter ID PVC: explain that the customer/partner should log in, open the PVC Card Services section, choose 'Voter ID Card (Digital EPIC Card)', fill in the order form, select quantity and place the order. The order interface displays ₹300 per card. Do not ask the customer to send their EPIC number, Aadhaar number, OTP, password or personal documents in this chat.
+CHARGES: For each matched service, state the NISAR portal entry charge from entryCharge. If registrationFee is greater than zero, clearly say it is a one-time first-use fee only when registrationFeeType indicates one-time; otherwise describe only as the listed registration fee. Retailer/distributor commission is internal partner information and should not be described as a customer discount or added to the customer price. If the catalogue has no confirmed charge, say the portal charge is not listed/confirmed; do not guess. Government department fees are separate and only state them if explicitly present in the supplied record.
+APPLICATION SAFETY: Do not claim that NISAR automatically submits an application to a government department or generates an official government certificate unless the supplied record explicitly confirms that capability. Do not invent eligibility, deadlines, required documents, government fees, guarantees or processing times. Never request Aadhaar number, OTP, password, bank details, full card numbers or other secrets in chat. Do not expose direct application URLs; explain that the customer should use the permitted service flow on the portal.
+RESPONSE STYLE: Give practical step-by-step guidance, short headings/bullets, and answer price questions with exact rupee amounts when supported. If no exact service match is found, ask for the exact service name and state. Do not say that the AI service is unavailable unless the model call actually fails. No application is submitted by this chat.
+Customer question: ${question}`;
   let answer=null;
   try{answer=await geminiGenerate(prompt);}catch(aiError){console.error('NISAR Gemini assistant generation failed:',aiError.message);}
   if(!answer){
-   const service=matches[0];
-   const unavailable={
-    en:'I found the service in the NISAR catalogue, but the AI response service is temporarily unavailable. Please try again shortly. No application has been submitted.',
-    hi:'यह सेवा NISAR सूची में मिल गई है, लेकिन AI जवाब सेवा अभी अस्थायी रूप से उपलब्ध नहीं है। कृपया थोड़ी देर बाद फिर कोशिश करें। कोई आवेदन जमा नहीं किया गया है।',
-    te:'ఈ సేవ NISAR జాబితాలో కనిపించింది, కానీ AI సమాధాన సేవ తాత్కాలికంగా అందుబాటులో లేదు. కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి. ఎలాంటి దరఖాస్తు సమర్పించబడలేదు.',
-    ur:'یہ سروس NISAR فہرست میں مل گئی ہے، لیکن AI جواب کی سہولت عارضی طور پر دستیاب نہیں۔ براہ کرم کچھ دیر بعد دوبارہ کوشش کریں۔ کوئی درخواست جمع نہیں ہوئی۔',
-    ml:'ഈ സേവനം NISAR പട്ടികയിൽ കണ്ടെത്തി, പക്ഷേ AI മറുപടി സേവനം താൽക്കാലികമായി ലഭ്യമല്ല. കുറച്ച് കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കുക. അപേക്ഷ സമർപ്പിച്ചിട്ടില്ല.',
-    ta:'இந்தச் சேவை NISAR பட்டியலில் உள்ளது; ஆனால் AI பதில் சேவை தற்காலிகமாக கிடைக்கவில்லை. சிறிது நேரம் கழித்து மீண்டும் முயற்சிக்கவும். எந்த விண்ணப்பமும் சமர்ப்பிக்கப்படவில்லை.',
-    kn:'ಈ ಸೇವೆ NISAR ಪಟ್ಟಿಯಲ್ಲಿ ಕಂಡುಬಂದಿದೆ, ಆದರೆ AI ಉತ್ತರ ಸೇವೆ ತಾತ್ಕಾಲಿಕವಾಗಿ ಲಭ್ಯವಿಲ್ಲ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. ಯಾವುದೇ ಅರ್ಜಿ ಸಲ್ಲಿಸಲಾಗಿಲ್ಲ.',
-    mr:'ही सेवा NISAR यादीत सापडली, परंतु AI उत्तर सेवा सध्या तात्पुरती उपलब्ध नाही. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा. कोणताही अर्ज सादर केलेला नाही.',
-    bn:'এই পরিষেবাটি NISAR তালিকায় পাওয়া গেছে, তবে AI উত্তর পরিষেবা সাময়িকভাবে উপলব্ধ নয়। অনুগ্রহ করে কিছুক্ষণ পরে আবার চেষ্টা করুন। কোনো আবেদন জমা হয়নি।',
-    pa:'ਇਹ ਸੇਵਾ NISAR ਸੂਚੀ ਵਿੱਚ ਮਿਲ ਗਈ ਹੈ, ਪਰ AI ਜਵਾਬ ਸੇਵਾ ਅਸਥਾਈ ਤੌਰ ਤੇ ਉਪਲਬਧ ਨਹੀਂ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਕੁਝ ਸਮੇਂ ਬਾਅਦ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ। ਕੋਈ ਅਰਜ਼ੀ ਜਮ੍ਹਾਂ ਨਹੀਂ ਹੋਈ।'
-   };
-   answer=service?unavailable[language]||unavailable.en:
-    (language==='hi'?'कृपया सेवा का सही नाम और अपना राज्य लिखें, ताकि मैं सही सेवा पहचान सकूँ।':language==='te'?'సరైన సేవను గుర్తించడానికి దయచేసి సేవ పేరు మరియు మీ రాష్ట్రాన్ని నమోదు చేయండి.':unavailable[language]||unavailable.en);
+   answer=language==='hi'
+    ?'माफ़ कीजिए, अभी AI जवाब सेवा से उत्तर नहीं मिल पाया। कृपया थोड़ी देर बाद फिर पूछें। आपका आवेदन इस चैट से जमा नहीं हुआ है।'
+    :language==='te'
+    ?'క్షమించండి, ప్రస్తుతం AI సమాధానం అందుబాటులో లేదు. కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి. ఈ చాట్ ద్వారా దరఖాస్తు సమర్పించబడలేదు.'
+    :'Sorry, the AI reply service did not return an answer just now. Please try again shortly. No application has been submitted through this chat.';
   }
   s.json({answer,services:matches.map(item=>({name:item.name,category:item.category}))});
- }catch(e){console.error('NISAR assistant error:',e.message);s.status(503).json({message:'Service assistant is temporarily unavailable. Please try again or contact support.'});}
+ }catch(e){console.error('NISAR assistant error:',e&&e.stack||e);s.status(503).json({message:'Service assistant is temporarily unavailable. Please try again or contact support.'});}
 });
 
 const ndsServerTranslationCache=new Map();

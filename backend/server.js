@@ -125,10 +125,22 @@ async function geminiGenerate(prompt){
 app.post('/api/assistant/ask',async(q,s)=>{
  try{
   const question=String((q.body||{}).question||'').trim().slice(0,500);
-  const language=String((q.body||{}).language||'en').toLowerCase();
+  let language=String((q.body||{}).language||'').toLowerCase();
   if(question.length<2)return s.status(400).json({message:'Please type a question.'});
   const lower=question.toLowerCase();
-  const langName=NDS_LANGUAGES[language]||'the language used by the customer';
+  // Auto-detect the language from the customer's latest message every turn.
+  // Script detection takes priority; Latin-script Hinglish is detected from common Hindi words.
+  if(/[\u0900-\u097F]/.test(question)) language='hi';
+  else if(/[\u0C00-\u0C7F]/.test(question)) language='te';
+  else if(/[\u0B80-\u0BFF]/.test(question)) language='ta';
+  else if(/[\u0C80-\u0CFF]/.test(question)) language='kn';
+  else if(/[\u0D00-\u0D7F]/.test(question)) language='ml';
+  else if(/[\u0980-\u09FF]/.test(question)) language='bn';
+  else if(/[\u0A00-\u0A7F]/.test(question)) language='pa';
+  else if(/[\u0600-\u06FF]/.test(question)) language='ur';
+  else if(/\b(kaise|kese|hai|hain|ho|aap|ap|mujhe|mera|mere|kitna|kitne|chahiye|batao|bataye|kya|kyun|kyu|paisa|paise|ka|ki|ke|mein|me|se|bhai|accha|achha|theek|nahi|nahin|haan|han)\b/i.test(lower)) language='hinglish';
+  else language='en';
+  const langName=language==='hinglish'?'natural Hinglish written in Latin script':(NDS_LANGUAGES[language]||'English');
   const liveCatalog=await getCatalog();
 
   // Count only when the customer explicitly asks for the number of services.
@@ -168,7 +180,7 @@ app.post('/api/assistant/ask',async(q,s)=>{
    }
    const processText='Open the PVC Cards / PVC Card Delivery section on the NISAR website. Choose the required card type, complete the order form, select quantity, review the amount shown and place the order. Do not send card numbers, Aadhaar numbers, OTPs or passwords in chat.';
    const priceText='The NISAR website currently displays ₹300 per PVC card. This is the NISAR portal order price, not a government fee. Confirm the final amount shown in the PVC order screen before payment.';
-   const prompt=`You are a warm, natural NISAR DIGITAL SERVICES customer-support assistant. Reply in ${langName}; understand Hinglish, misspellings and transliterated Indian languages. Answer ONLY this customer's PVC card question. The customer asked: "${question}". Relevant PVC card type: ${cardName}. Matching PVC catalogue item(s): ${JSON.stringify(relevant.slice(0,3))}. Verified current website order flow: ${processText}. Verified current website PVC price shown in app.js: ${priceText}. If the customer asks how to apply, explain the steps clearly. If the customer asks price, state ₹300 per card and clearly distinguish portal order price from government fee. If no card type was specified, give the general process and ask which card type they want. Do not show unrelated services, especially Ration Card applications unless the customer explicitly asks for Ration PVC. Never claim to submit an application in chat. Never ask for sensitive numbers or OTPs.`;
+   const prompt=`You are a warm, natural NISAR DIGITAL SERVICES customer-support assistant. Reply in ${langName}, matching the customer's latest message language and writing script. For Hinglish written in Latin letters, reply in Latin-script Hinglish (do not switch to formal English or Devanagari Hindi). Re-detect language independently on every message; if the customer switches language, switch with them. Do not let the UI language selector override the language actually used in the customer's message. Answer ONLY this customer's PVC card question. The customer asked: "${question}". Relevant PVC card type: ${cardName}. Matching PVC catalogue item(s): ${JSON.stringify(relevant.slice(0,3))}. Verified current website order flow: ${processText}. Verified current website PVC price shown in app.js: ${priceText}. If the customer asks how to apply, explain the steps clearly. If the customer asks price, state ₹300 per card and clearly distinguish portal order price from government fee. If no card type was specified, give the general process and ask which card type they want. Do not show unrelated services, especially Ration Card applications unless the customer explicitly asks for Ration PVC. Never claim to submit an application in chat. Never ask for sensitive numbers or OTPs.`;
    let answer=null;try{answer=await geminiGenerate(prompt)}catch(e){console.error('PVC assistant AI error:',e.message)}
    if(!answer){
     const hi=language==='hi'||/[अ-ह]/.test(question);

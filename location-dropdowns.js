@@ -109,6 +109,39 @@
     const city=makeSelect(cityOld,form,cfg.cityName||'city',cfg.cityId||'ndsCityMandal','City / Mandal');
     const post=makeSelect(postOld,form,cfg.postName||'postOffice',cfg.postId||'ndsPostOffice','Post Office');
     const village=makeSelect(villageOld,form,cfg.villageName||'village',cfg.villageId||'ndsVillage','Village');
+    // Manual village entry fallback: keep the existing village field as the
+    // submitted value by creating/selecting an option for the typed name.
+    const manualVillageId=(cfg.villageId||'ndsVillage')+'Manual';
+    let manualVillage=form.querySelector('#'+manualVillageId);
+    if(!manualVillage){
+      const manualLabel=document.createElement('label');
+      manualLabel.className='nds-manual-village-label';
+      manualLabel.append(document.createTextNode('Village not listed? Enter village name manually'));
+      manualVillage=document.createElement('input');
+      manualVillage.type='text';
+      manualVillage.id=manualVillageId;
+      manualVillage.name=(cfg.villageName||'village')+'Manual';
+      manualVillage.maxLength=100;
+      manualVillage.autocomplete='address-level2';
+      manualVillage.placeholder='Type your village name';
+      manualVillage.setAttribute('aria-label','Enter village name manually');
+      manualLabel.append(manualVillage);
+      const villageLabel=village.closest('label');
+      if(villageLabel && villageLabel.parentNode) villageLabel.after(manualLabel);
+      else form.append(manualLabel);
+    }
+    const syncManualVillage=()=>{
+      const typed=String(manualVillage.value||'').trim().replace(/\s+/g,' ');
+      if(!typed) return;
+      let option=[...village.options].find(o=>o.value===typed);
+      if(!option){ option=new Option(typed,typed); option.dataset.manual='true'; village.add(option); }
+      village.value=typed;
+      village.disabled=false;
+    };
+    manualVillage.addEventListener('input',syncManualVillage);
+    manualVillage.addEventListener('change',syncManualVillage);
+    village.addEventListener('change',()=>{ if(!village.selectedOptions[0]?.dataset.manual) manualVillage.value=''; });
+    form.addEventListener('submit',()=>{ if(manualVillage.value.trim()) syncManualVillage(); });
     const pinInput=makePinInput(post,form,cfg);
     const labels=[state,district,city,post,pinInput,village].map(x=>x.closest('label')).filter(Boolean);
     if(labels.length===6){
@@ -298,6 +331,47 @@
         village.disabled=false;
         return;
       }
+      // User-confirmed PO-wise village mapping for PIN 516129, T. Sundupalle Mandal.
+      // This is an explicit local mapping, not a claim of nationwide PO delivery boundaries.
+      const confirmed516129 = {
+        'besthapalli': ['Beripalle','Ellampalle'],
+        'guttakindarachapalli': ['Guttakindarachapalle','Koneruvandlapalle','Vayalapativandlapalle','Cheruvukindapalle','Edigapalle','Highschool','Rayavaram','Upparapalle','Madithativandlapalle'],
+        'jangampalli': ['Guntarachapalle','Gajarajupalle','Diguvajangampalle','Pathapalle','Devandlapalle','Bonamvandlapalle','Jangampalle'],
+        'madithadu': ['Chinnaiahgaripalle','Siddaguttarachapalle','Chandrajugaripalle','Kuravapalle','Nayanivaripalle','Boyanenivaripale','Balireddigaripalle','Erikalabidaru','Kandiyalavaripalle','Kondareddigaripale','Madithadu','Narayanarajugaripalle','Nadimithurakapalli'],
+        'mudumpadu': ['Ankaiahgaripalle','Thimmareddigaripalle','Kamathampalle','Kandulavandlapalle','Kothabidiki','Mudampadu','Nagaiahgaripalle','Peddapalle','Guttamidinagar','Sivaramapuram'],
+        'peddabidiki': ['Jarikindapalle','T. Sundupalle','Mittaridiki','Bandakadapalle','Govadhanapuram','Reddicheruvu','Nallaguttapalle','Vavilavoddu','Venkatarajugaripalle','Katarumudukur','Ragimavibidiki','Ayyavaripalle'],
+        'peddinenikalva': ['Cheruvuvandlapalle','Thotipalle','Budidavativndlapalle','Rachapalle','Mannemvaripalle','Peddinenikalva','Vatrajupalle'],
+        'pinchadamsite': ['Pinchadamsite','Arogyapuram','Pincha Kotha Indlur','Pemmadapalle','Annamgaripalle','Cheelamvaripalle','Gopalakrishnapuram','Parikibandabidaru','Sathanipalle'],
+        'rayavaram': ['Mattameedipalle','Gubalavandlapalle','Chenevandlapalle','Machireddigaripalle','Thudumvaripalle','Bandivandlapalle','Rayavaram','Palemgadda','Thogurupalle','Kavalipallle']
+      };
+      // User-provided PIN 516130 PO-wise village lists for T. Sundupalle Mandal.
+      // Names are kept as supplied in the conversation; this is not an official delivery-beat boundary dataset.
+      const confirmed516130 = {
+        'bhagampalli': ['Bhagampalle','Balijapalle','Erramanenipalem'],
+        'budidaguntarachapalli': ['Kothapalle','Budidaguntarachapalle'],
+        'gundlapalli': ['Gundlapalle','Gandlapalle','Chikatipalle','Kethireddigaripale','Kuduruvandlapalle','Kundendlavandlapalle','Malakkagaripalle','Mallennagaripalle','Reddaninagaripalle','Seethampeta','Siddareddigaripalle','Vadlathurakapalle'],
+        'kanchipativandlapalli': ['Kanchipativandlapalle','Nallakattathurakapalle','Nallapagaripalle','Sandlapavandlapale'],
+        'peddabalijapalli': ['Guttakadapalle'],
+        'peddapalli': ['Beldanvandlapalle'],
+        'polimerapalli': ['Appayyagaripalle','Chinnagollapalle','Annadamvaripalle','Boddappagaripalle'],
+        'reddivaripalli': ['Adivipalle','Kokinivaripalle','Dinnemeedapalle','Erikalapalle','Gajulapalle','Krishnamaiahgaripalle','Pujaravandlapalle','Ramavandlapalle','Thottikadapalle'],
+        'sanipaya': ['Pokalavandlapalle'],
+        'tsundupalli': ['Akkampalle','Agraharam','B. Edigapalle','Bapanapalle','Somalavandlapalle','Mangalapalle','T. Sundupalle'],
+        'thimmasamudram': ['Thimmasamudram']
+      };
+      const poKey=norm(postName).replace(/(bo|so|branchoffice|suboffice|cuddapah)$/g,'');
+      const mappedKey=Object.keys(confirmed516129).find(k=>poKey.includes(k)||k.includes(poKey));
+      if(pin==='516129' && norm(city.value).includes('tsundupalle') && mappedKey){
+        const names=confirmed516129[mappedKey];
+        fill(village,'Select Village ('+names.length+' mapped)',names.map((name,i)=>({name,code:'516129-'+mappedKey+'-'+i})),false);
+        return;
+      }
+      const mapped130Key=Object.keys(confirmed516130).find(k=>poKey.includes(k)||k.includes(poKey));
+      if(pin==='516130' && norm(city.value).includes('tsundupalle') && mapped130Key){
+        const names=confirmed516130[mapped130Key];
+        fill(village,'Select Village ('+names.length+' mapped)',names.map((name,i)=>({name,code:'516130-'+mapped130Key+'-'+i})),false);
+        return;
+      }
       if(!selectedMandal || !selectedMandal.code){
         fill(village,'Select City / Mandal first',[],true);
         return;
@@ -308,27 +382,11 @@
       const subdistrictKeys=['subdistrictCode','subdistrict_code','sub_district_code','subDistrictCode','lgdSubdistrictCode','subdistrict_lgd_code','sub_district_lgd_code'];
       const nameKeys=['villageNameEnglish','village_name_english','villageName','village_name','name','english_name','village'];
       const codeKeys=['villageCode','village_code','lgd_code','lgdCode','code','id'];
-      // A PIN and Mandal match is NOT enough when several Post Offices share a PIN.
-      // Accept a village only when the source row explicitly identifies the selected
-      // Post Office (or its office code); otherwise fail closed instead of guessing.
-      const officeNameKeys=['postOfficeName','post_office_name','postoffice_name','officeName','office_name','deliveryOffice','delivery_office','mappedPostOffice','mapped_post_office'];
-      const officeCodeKeys=['postOfficeCode','post_office_code','officeCode','office_code','postOfficeId','post_office_id','office_id'];
-      const selectedOfficeCode=String(selectedPost && selectedPost.dataset.code || '');
-      function rowMatchesPostOffice(x){
-        const rowOffice=String(first(x,officeNameKeys)||'');
-        const rowOfficeCode=String(first(x,officeCodeKeys)||'');
-        if(rowOffice && norm(rowOffice)===norm(postName)) return true;
-        if(rowOfficeCode && selectedOfficeCode && rowOfficeCode===selectedOfficeCode) return true;
-        return false;
-      }
       function normaliseVillageRows(raw){
         return uniq((raw||[]).map(x=>{
           const nm=typeof x==='string'?x:first(x,nameKeys);
           const cd=typeof x==='string'?x:first(x,codeKeys);
-          let name=String(nm||'').trim();
-          // Apply the user's confirmed Madithadu village-name correction.
-          if(norm(postName)==='madithadubo' && norm(name)==='muslimpeta') name='Nadimithurakapalli';
-          return {name,code:String(cd||nm||'')};
+          return {name:String(nm||'').trim(),code:String(cd||nm||'')};
         }));
       }
       function rowMatchesMandal(x){
@@ -336,6 +394,23 @@
         if(rowCode) return rowCode===String(selectedMandal.code);
         const rowName=String(first(x,['subdistrict_name','subDistrictName','sub_district_name','subdistrict','sub_district'])||'');
         return !!rowName && norm(rowName)===norm(selectedMandal.name);
+      }
+      // Nationwide Post Office filter: accept a village only when the source
+      // explicitly associates it with the selected office (name/code). A PIN
+      // or Mandal match alone is NOT sufficient because multiple offices may
+      // share a PIN. The two user-confirmed PIN overrides above are untouched.
+      const officeKeys=['postOfficeName','post_office_name','officeName','office_name','postoffice','post_office','deliveryOffice','delivery_office','relatedPostOffice','related_post_office'];
+      const officeCodeKeys=['postOfficeCode','post_office_code','officeCode','office_code','deliveryOfficeCode','delivery_office_code'];
+      const selectedOfficeCode=String(first(selectedPost && selectedPost.dataset ? selectedPost.dataset : {},['officeCode','postOfficeCode'])||'');
+      function rowMatchesSelectedOffice(x){
+        const officeName=String(first(x,officeKeys)||'');
+        const officeCode=String(first(x,officeCodeKeys)||'');
+        if(officeCode && selectedOfficeCode) return officeCode===selectedOfficeCode;
+        if(officeName){
+          const a=norm(officeName), b=norm(postName);
+          return a===b || a.replace(/(bo|so|branchoffice|suboffice)$/,'')===b.replace(/(bo|so|branchoffice|suboffice)$/,'');
+        }
+        return false;
       }
       // Prefer a single LGD sub-district query, then retain only rows with the
       // selected PIN. This prevents unrelated villages sharing a PIN elsewhere
@@ -346,14 +421,14 @@
         if(payload && payload.data && !Array.isArray(payload.data) && Array.isArray(payload.data.villages)) raw=payload.data.villages;
         const matching=raw.filter(x=>{
           const rowPin=String(first(x,pinKeys)||'').replace(/\D/g,'');
-          return rowPin===pin && rowMatchesMandal(x) && rowMatchesPostOffice(x);
+          return rowPin===pin && rowMatchesMandal(x) && rowMatchesSelectedOffice(x);
         });
         const list=normaliseVillageRows(matching);
         if(list.length){
           fill(village,'Select Village ('+list.length+' matched records)',list,false);
           return;
         }
-        lastError=new Error('No source records explicitly map villages to Post Office '+postName+' (Mandal '+selectedMandal.name+', PIN '+pin+')'); 
+        lastError=new Error('No source records explicitly match selected Post Office '+postName+', Mandal '+selectedMandal.name+' and PIN '+pin);
       }catch(err){lastError=err;}
 
       // Fallback PIN query is accepted only if its records explicitly identify
@@ -365,18 +440,18 @@
         if(payload && payload.data && !Array.isArray(payload.data) && Array.isArray(payload.data.villages)) raw=payload.data.villages;
         const matching=raw.filter(x=>{
           const rowPin=String(first(x,pinKeys)||'').replace(/\D/g,'');
-          return rowPin===pin && rowMatchesMandal(x) && rowMatchesPostOffice(x);
+          return rowPin===pin && rowMatchesMandal(x) && rowMatchesSelectedOffice(x);
         });
         const list=normaliseVillageRows(matching);
         if(list.length){
           fill(village,'Select Village ('+list.length+' matched records)',list,false);
           return;
         }
-        lastError=new Error('PIN lookup did not provide verifiable Mandal + Post Office-matched villages');
+        lastError=new Error('PIN lookup did not provide verifiable Post Office + Mandal matched villages');
       }catch(err){lastError=err;}
 
       console.error('NISAR village lookup failed for '+postName+', PIN '+pin,lastError);
-      fill(village,'No verified Post Office-specific villages found — source mapping unavailable',[],false);
+      fill(village,'No verified villages found for this Post Office / PIN (office-level mapping unavailable)',[],false);
       village.disabled=false;
     }
     city.addEventListener('change',async e=>{

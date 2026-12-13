@@ -66,6 +66,35 @@
     }
     return sel;
   }
+  function makePinInput(post, form, cfg) {
+    const id=cfg.pinId||'ndsPinCode';
+    const name=cfg.pinName||'pinCode';
+    let input=form.querySelector(cfg.pin||('#'+id));
+    if(!input || input.tagName!=='INPUT'){
+      input=document.createElement('input');
+      input.type='text';
+      input.id=id;
+      input.name=name;
+      input.inputMode='numeric';
+      input.autocomplete='postal-code';
+      input.maxLength=6;
+      input.pattern='[0-9]{6}';
+      input.placeholder='Enter 6-digit PIN code';
+      input.required=true;
+      const label=document.createElement('label');
+      label.textContent='PIN Code';
+      label.append(input);
+      const postLabel=post.closest('label');
+      if(postLabel && postLabel.parentNode) postLabel.after(label);
+      else form.append(label);
+    } else {
+      input.maxLength=6;
+      input.inputMode='numeric';
+      input.autocomplete='postal-code';
+      input.pattern='[0-9]{6}';
+    }
+    return input;
+  }
   function ensure(form, cfg) {
     if(!form || form.dataset.ndsGeoReady==='1') return;
     const state=form.querySelector(cfg.state), district=form.querySelector(cfg.district);
@@ -77,7 +106,8 @@
     const city=makeSelect(cityOld,form,cfg.cityName||'city',cfg.cityId||'ndsCityMandal','City / Mandal');
     const post=makeSelect(postOld,form,cfg.postName||'postOffice',cfg.postId||'ndsPostOffice','Post Office');
     const village=makeSelect(villageOld,form,cfg.villageName||'village',cfg.villageId||'ndsVillage','Village');
-    const labels=[state,district,city,post,village].map(x=>x.closest('label')).filter(Boolean);
+    const pinInput=makePinInput(post,form,cfg);
+    const labels=[state,district,city,post,pinInput,village].map(x=>x.closest('label')).filter(Boolean);
     if(labels.length===5){
       const parent=labels[0].parentNode;
       const anchor=cfg.after ? form.querySelector(cfg.after)?.closest('label') : null;
@@ -91,7 +121,11 @@
     const clear=(level)=>{
       if(level<=1) fill(district,'Select state first',[],true);
       if(level<=2) fill(city,'Select district first',[],true);
-      if(level<=3) { fill(post,'Select City / Mandal first',[],true); fill(village,'Select City / Mandal first',[],true); }
+      if(level<=3) {
+        fill(post,'Select City / Mandal first',[],true);
+        pinInput.value='';
+        fill(village,'Select Post Office or PIN Code first',[],true);
+      }
     };
     let states=[], districts=[], mandals=[];
     async function loadStates(){
@@ -243,7 +277,7 @@
         const offices=[...unique.values()].sort((a,b)=>a.name.localeCompare(b.name,'en')||a.pin.localeCompare(b.pin));
         if(!offices.length) throw lastError || new Error('No matching post offices. Tried '+aliases.join(', ')+'; last filter '+usedFilter);
         fill(post,'Select Post Office',offices.map(x=>({
-          name:x.pin ? x.name+' — '+x.pin : x.name,code:x.pin||x.name
+          name:x.name,code:x.pin||''
         })),false);
       }catch(err){
         fill(post,'Post Office list unavailable — tap to retry',[],false);
@@ -253,25 +287,31 @@
     }
     async function loadVillages(){
       try {
-        const selectedMandal=mandals.find(x=>norm(x.name)===norm(city.value));
-        const selectedPost=post.options[post.selectedIndex];
-        const pin=selectedPost && (selectedPost.dataset.code || '');
-        if(!selectedMandal) throw new Error('Mandal LGD code not found');
-        if(!/^\d{6}$/.test(String(pin))) throw new Error('Select a Post Office with a valid six-digit PIN code first');
-        // IMPORTANT: use the selected Post Office PIN, not the Mandal code.
-        // This returns only villages mapped to that PIN in the LGD village directory.
+        const pin=String(pinInput.value||'').replace(/\D/g,'').slice(0,6);
+        if(!/^\d{6}$/.test(pin)) throw new Error('Enter a valid six-digit PIN code');
         const payload=await getJSON(VILLAGE+'?pincode='+encodeURIComponent(pin));
         const villageRows=rows(payload);
-        const villages=uniq(villageRows.map(x=>({
+        const wantedState=norm(state.value);
+        const wantedDistricts=new Set(districtAliases(district.value).map(norm));
+        const matching=villageRows.filter(x=>{
+          const rowState=norm(first(x,['stateNameEnglish','state_name','state','statename']));
+          const rowDistrict=norm(first(x,['districtNameEnglish','district_name','district','districtname']));
+          const stateOK=!rowState || rowState===wantedState;
+          const districtOK=!rowDistrict || wantedDistricts.has(rowDistrict) ||
+            (wantedDistricts.has('ysr') && /ysr|kadapa|cuddapah/.test(rowDistrict));
+          return stateOK && districtOK;
+        });
+        const sourceRows=matching.length?matching:villageRows;
+        const villages=uniq(sourceRows.map(x=>({
           name:nameOf(x),
           code:codeOf(x)||nameOf(x)
         })));
-        if(!villages.length) throw new Error('No LGD villages mapped to PIN '+pin);
+        if(!villages.length) throw new Error('No villages found for PIN '+pin);
         fill(village,'Select Village',villages,false);
       } catch(err) {
-        fill(village,'Village list unavailable — tap to retry',[],false);
+        fill(village,'Village list unavailable — check PIN and retry',[],false);
         village.disabled=false;
-        console.error('NISAR villages by selected post office PIN:',err);
+        console.error('NISAR villages by PIN code:',err);
       }
     }
     city.addEventListener('change',async e=>{
@@ -281,37 +321,49 @@
     },true);
     post.addEventListener('change',async e=>{
       e.stopImmediatePropagation();
-      fill(village,'Loading villages for selected Post Office…',[],true);
-      if(post.value) await loadVillages();
-      else fill(village,'Select Post Office first',[],true);
+      const selected=post.options[post.selectedIndex];
+      pinInput.value=selected && selected.dataset.code ? selected.dataset.code : '';
+      fill(village,'Enter or confirm PIN Code to load villages',[],true);
+      if(/^\d{6}$/.test(pinInput.value)){
+        fill(village,'Loading villages for PIN Code…',[],true);
+        await loadVillages();
+      }
     },true);
+    pinInput.addEventListener('change',async()=>{
+      pinInput.value=pinInput.value.replace(/\D/g,'').slice(0,6);
+      fill(village,'Loading villages for PIN Code…',[],true);
+      if(/^\d{6}$/.test(pinInput.value)) await loadVillages();
+      else fill(village,'Enter a valid 6-digit PIN Code',[],true);
+    });
+    pinInput.addEventListener('input',()=>{
+      pinInput.value=pinInput.value.replace(/\D/g,'').slice(0,6);
+    });
     village.addEventListener('change',e=>{ e.stopImmediatePropagation(); },true);
     post.addEventListener('focus',()=>{ if(post.options.length===1 && city.value) loadPostOffices(); },{once:false});
     post.addEventListener('click',()=>{ if(post.options.length===1 && city.value) loadPostOffices(); },{once:false});
-    village.addEventListener('focus',()=>{ if(village.options.length===1 && post.value) loadVillages(); },{once:false});
-    village.addEventListener('click',()=>{ if(village.options.length===1 && post.value) loadVillages(); },{once:false});
-    village.addEventListener('click',()=>{ if(village.options.length===1 && city.value) loadVillages(); },{once:false});
+    village.addEventListener('focus',()=>{ if(village.options.length===1 && /^\d{6}$/.test(pinInput.value)) loadVillages(); },{once:false});
+    village.addEventListener('click',()=>{ if(village.options.length===1 && /^\d{6}$/.test(pinInput.value)) loadVillages(); },{once:false});
     loadStates();
   }
   function init(){
     ensure(document.querySelector('#partnerRegisterForm'),{
       state:'#partnerState',district:'#partnerDistrict',city:'[name="city"]',
-      post:'[name="postOffice"]',village:'[name="village"]',after:'[name="email"]'
+      post:'[name="postOffice"]',village:'[name="village"]',pinName:'pinCode',pinId:'partnerPinCode',after:'[name="email"]'
     });
     ensure(document.querySelector('#applyForm'),{
       state:'#customerState',district:'#customerDistrict',city:'[name="customerCity"]',
       post:'[name="customerPostOffice"]',village:'[name="customerVillage"]',
-      cityName:'customerCity',postName:'customerPostOffice',villageName:'customerVillage',after:'[name="customerEmail"]'
+      cityName:'customerCity',postName:'customerPostOffice',villageName:'customerVillage',pinName:'customerPinCode',pinId:'customerPinCode',after:'[name="customerEmail"]'
     });
     ensure(document.querySelector('#pvcOrderForm'),{
       state:'#pvcState',district:'#pvcDistrict',city:'[name="mandal"]',
       post:'[name="postOffice"]',village:'[name="village"]',
-      cityName:'mandal',after:'[name="district"]'
+      cityName:'mandal',pinName:'pinCode',pinId:'pvcPinCode',after:'[name="district"]'
     });
     ensure(document.querySelector('#docForm'),{
       state:'#docState',district:'#docDistrict',city:'#docCityMandal',
       post:'#docPostOffice',village:'#docVillage',
-      cityName:'cityMandal',postName:'postOffice',villageName:'village',after:'[name="address"]'
+      cityName:'cityMandal',postName:'postOffice',villageName:'village',pinName:'pinCode',pinId:'docPinCode',after:'[name="address"]'
     });
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init);

@@ -133,81 +133,114 @@
         base.replace(/\s+District$/i,'').trim(),
         base.replace(/\s+\(.*?\)$/,'').trim(),
         base.replace(/[.,]/g,'').replace(/\s+/g,' ').trim()];
-      // Common LGD / postal-directory naming differences.
-      if(/ysr|kadapa|cuddapah/i.test(base)) candidates.push('YSR','Y.S.R.','Kadapa','Cuddapah');
+      if(/ysr|kadapa|cuddapah/i.test(base))
+        candidates.push('YSR','Y.S.R.','YSR Kadapa','Y.S.R. Kadapa','Kadapa','Cuddapah');
       const seen=new Set();
       return candidates.filter(x=>x && !seen.has(norm(x)) && seen.add(norm(x)));
     }
     function stateAliases(value){
       const base=String(value||'').trim();
-      const out=[base];
-      if(/^andhra pradesh$/i.test(base)) out.push('Andhra Pradesh','AP');
-      if(/^telangana$/i.test(base)) out.push('Telangana','TG','TS');
+      const candidates=[base];
+      if(/^andhra pradesh$/i.test(base)) candidates.push('AP','Andhra Pradesh');
+      if(/^telangana$/i.test(base)) candidates.push('TG','TS','Telangana');
       const seen=new Set();
-      return out.filter(x=>x && !seen.has(norm(x)) && seen.add(norm(x)));
+      return candidates.filter(x=>x && !seen.has(norm(x)) && seen.add(norm(x)));
     }
-    async function queryPostalDirectory(params){
-      const payload=await getJSON(POST+'?'+new URLSearchParams(params));
-      return payload;
+    async function postalRequest(params){
+      const url=POST+'?'+new URLSearchParams(params);
+      let last;
+      for(let attempt=0;attempt<4;attempt++){
+        try{
+          const response=await fetch(url,{mode:'cors',cache:'no-store'});
+          if(response.status===429 || response.status>=500){
+            last=new Error('Postal API HTTP '+response.status);
+            await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));
+            continue;
+          }
+          if(!response.ok) throw new Error('Postal API HTTP '+response.status);
+          const body=await response.json();
+          if(body && body.error) throw new Error(body.error.message||'Postal API error');
+          return body;
+        }catch(err){
+          last=err;
+          if(attempt<3) await new Promise(resolve=>setTimeout(resolve,400*(attempt+1)));
+        }
+      }
+      throw last||new Error('Postal API unavailable');
     }
     async function loadPostOffices(){
       try {
         const aliases=districtAliases(district.value);
         const statesToTry=stateAliases(state.value);
-        let all=[], lastError=null;
-        // First use exact district filters, trying common official-name variants.
+        let all=[], lastError=null, usedFilter='';
+        // The API's documented district filter is an exact match. Try postal-directory
+        // spellings and both state name/code forms; paginate every successful match.
         for(const districtName of aliases){
           for(const stateName of statesToTry){
-            try {
-              const payload=await queryPostalDirectory({district:districtName,state:stateName,limit:'100',offset:'0'});
-              const batch=rows(payload);
-              if(batch.length){all=batch;break;}
-            } catch(err){lastError=err;}
+            try{
+              const firstPage=await postalRequest({district:districtName,state:stateName,limit:'100',offset:'0'});
+              let batch=rows(firstPage);
+              if(!batch.length) continue;
+              let combined=batch.slice();
+              const total=Number(firstPage && firstPage.meta && firstPage.meta.total || batch.length);
+              for(let offset=batch.length;offset<total && offset<10000;offset+=100){
+                const page=await postalRequest({district:districtName,state:stateName,limit:'100',offset:String(offset)});
+                const next=rows(page);
+                if(!next.length) break;
+                combined.push(...next);
+              }
+              all=combined;
+              usedFilter=districtName+' / '+stateName;
+              break;
+            }catch(err){lastError=err;}
           }
           if(all.length) break;
         }
-        // Fallback: some postal records use a district name unlike LGD.
-        // Fetch the state's full directory in pages, then filter locally.
+        // Last-resort: query the selected district without a state filter. This handles
+        // source records where the postal state label differs from the LGD label.
         if(!all.length){
-          for(const stateName of statesToTry){
-            try {
-              const firstPage=await queryPostalDirectory({state:stateName,limit:'100',offset:'0'});
-              const total=Number(firstPage && firstPage.meta && firstPage.meta.total || 0);
-              let combined=rows(firstPage).slice();
-              for(let offset=100; offset<total && offset<30000; offset+=100){
-                const page=await queryPostalDirectory({state:stateName,limit:'100',offset:String(offset)});
-                const batch=rows(page);
-                if(!batch.length) break;
-                combined.push(...batch);
+          for(const districtName of aliases){
+            try{
+              const firstPage=await postalRequest({district:districtName,limit:'100',offset:'0'});
+              const batch=rows(firstPage);
+              if(!batch.length) continue;
+              let combined=batch.slice();
+              const total=Number(firstPage && firstPage.meta && firstPage.meta.total || batch.length);
+              for(let offset=batch.length;offset<total && offset<10000;offset+=100){
+                const page=await postalRequest({district:districtName,limit:'100',offset:String(offset)});
+                const next=rows(page);
+                if(!next.length) break;
+                combined.push(...next);
               }
-              const wanted=new Set(aliases.map(norm));
-              const districtMatches=combined.filter(x=>{
-                const d=norm(first(x,['district','District']));
-                return wanted.has(d) ||
-                  (wanted.has('ysr') && (d==='kadapa'||d==='cuddapah'||d==='ysrdistrict'));
-              });
-              if(districtMatches.length){all=districtMatches;break;}
-              // If district matching still fails, do not show unrelated offices.
-            } catch(err){lastError=err;}
+              all=combined;
+              usedFilter=districtName;
+              break;
+            }catch(err){lastError=err;}
           }
         }
+        const wantedDistricts=new Set(aliases.map(norm));
+        const wantedStates=new Set(statesToTry.map(norm));
         const unique=new Map();
         all.forEach(x=>{
           const n=first(x,['name','Name','officename','office','postOffice']);
           const pin=first(x,['pincode','Pincode','pin','pinCode']);
           const d=first(x,['district','District']);
           const s=first(x,['state','State']);
-          if(n && (!s || stateAliases(state.value).some(a=>norm(a)===norm(s)))){
+          const districtOK=!d || wantedDistricts.has(norm(d)) ||
+            (wantedDistricts.has('ysr') && /kadapa|cuddapah|ysr/i.test(String(d)));
+          const stateOK=!s || wantedStates.has(norm(s)) ||
+            (norm(state.value)==='andhrapradesh' && /andhrapradesh/i.test(norm(s)));
+          if(n && districtOK && stateOK){
             const key=norm(n)+'|'+String(pin||'');
             if(!unique.has(key)) unique.set(key,{name:String(n),pin:String(pin||''),district:String(d||'')});
           }
         });
         const offices=[...unique.values()].sort((a,b)=>a.name.localeCompare(b.name,'en')||a.pin.localeCompare(b.pin));
-        if(!offices.length) throw lastError || new Error('No matching post offices found for '+district.value+', '+state.value);
+        if(!offices.length) throw lastError || new Error('No matching post offices. Tried '+aliases.join(', ')+'; last filter '+usedFilter);
         fill(post,'Select Post Office',offices.map(x=>({
           name:x.pin ? x.name+' — '+x.pin : x.name,code:x.pin||x.name
         })),false);
-      } catch(err) {
+      }catch(err){
         fill(post,'Post Office list unavailable — tap to retry',[],false);
         post.disabled=false;
         console.error('NISAR post offices:',err);
@@ -238,6 +271,7 @@
     post.addEventListener('focus',()=>{ if(post.options.length===1 && city.value) loadPostOffices(); },{once:false});
     post.addEventListener('click',()=>{ if(post.options.length===1 && city.value) loadPostOffices(); },{once:false});
     village.addEventListener('focus',()=>{ if(village.options.length===1 && city.value) loadVillages(); },{once:false});
+    village.addEventListener('click',()=>{ if(village.options.length===1 && city.value) loadVillages(); },{once:false});
     loadStates();
   }
   function init(){

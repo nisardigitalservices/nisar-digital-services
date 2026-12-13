@@ -61,7 +61,7 @@ body{background:#eef3f8;color:var(--portal-ink)}
 <section class="panel" id="partnerGate">
 <div class="heading"><div><span class="eyebrow">PARTNER ACCESS</span><h2>Retailer / Distributor Registration & Login</h2><p>Choose your ID type, submit details and payment UTR. Services unlock only after Admin approval.</p></div></div>
 <div class="partner-actions"><button class="primary" type="button" data-open-partner="Retailer">Apply for Retailer ID — ₹299</button><button class="primary" type="button" data-open-partner="Distributor">Apply for Distributor ID — ₹499</button></div>
-<form id="partnerLoginForm" class="login-form"><h3>Approved Partner Login</h3><label>Partner ID<input name="partnerId" required></label><label>Password<input name="password" type="password" required></label><button class="primary" type="submit">Login</button><p id="loginMessage" aria-live="polite"></p></form><a class="forgot-link" href="forgot-password.html">Forgot Password?</a>
+<form id="partnerLoginForm" class="login-form" autocomplete="off"><h3>Approved Partner Login</h3><label>Partner ID<input name="partnerId" required autocomplete="off" autocapitalize="off" spellcheck="false"></label><label>Password<input name="password" type="password" required autocomplete="new-password"></label><button class="primary" type="submit">Login</button><p id="loginMessage" aria-live="polite"></p></form><a class="forgot-link" href="forgot-password.html">Forgot Password?</a>
 </section>
 <section class="panel" id="servicesPanel" hidden>
 <div class="dashboard-shell">

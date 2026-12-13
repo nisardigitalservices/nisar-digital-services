@@ -14,10 +14,10 @@
     for (const k of keys) if (o && o[k] !== undefined && o[k] !== null && o[k] !== '') return o[k];
     return '';
   };
-  const NAME_KEYS = ['name','name_english','english_name','villageNameEnglish','village_name_english','villageName','villageNameLocal','village_name_english','village_name_local','villageName','villagename','stateName','state_name','districtName',
-    'district_name','subdistrict_name','sub_district_name','village_name','villageNameEnglish','village_name_english','title'];
-  const CODE_KEYS = ['lgd_code','lgdCode','code','state_code','district_code','subdistrict_code',
-    'sub_district_code','village_code','id'];
+  const NAME_KEYS = ['name','name_english','english_name','villageNameEnglish','village_name_english','villageName','villageNameLocal','village_name_local','villagename','stateNameEnglish','stateName','state_name','districtNameEnglish','districtName',
+    'district_name','subdistrictNameEnglish','subdistrictName','subdistrict_name','subDistrictName','sub_district_name','village_name','title'];
+  const CODE_KEYS = ['lgd_code','lgdCode','code','stateCode','state_code','districtCode','district_code','subdistrictCode','subDistrictCode','subdistrict_code',
+    'sub_district_code','villageCode','village_code','id'];
   async function getJSON(url) {
     if (cache.has(url)) return cache.get(url);
     const promise = fetch(url, { mode:'cors', cache:'no-store' }).then(r => {
@@ -302,65 +302,91 @@
         fill(village,'Select City / Mandal first',[],true);
         return;
       }
-      fill(village,'Checking villages for '+postName+'…',[],true);
-      let lastError=null;
-      const pinKeys=['pinCode','pincode','pin_code','PIN','PINCODE','pin','villagePinCode','village_pincode','pincodeNumber'];
-      const subdistrictKeys=['subdistrictCode','subdistrict_code','sub_district_code','subDistrictCode','lgdSubdistrictCode','subdistrict_lgd_code','sub_district_lgd_code'];
-      const nameKeys=['villageNameEnglish','village_name_english','villageName','village_name','name','english_name','village'];
-      const codeKeys=['villageCode','village_code','lgd_code','lgdCode','code','id'];
-      function normaliseVillageRows(raw){
-        return uniq((raw||[]).map(x=>{
-          const nm=typeof x==='string'?x:first(x,nameKeys);
-          const cd=typeof x==='string'?x:first(x,codeKeys);
-          return {name:String(nm||'').trim(),code:String(cd||nm||'')};
-        }));
-      }
-      function rowMatchesMandal(x){
-        const rowCode=String(first(x,subdistrictKeys)||'');
-        if(rowCode) return rowCode===String(selectedMandal.code);
-        const rowName=String(first(x,['subdistrict_name','subDistrictName','sub_district_name','subdistrict','sub_district'])||'');
-        return !!rowName && norm(rowName)===norm(selectedMandal.name);
-      }
-      // Prefer a single LGD sub-district query, then retain only rows with the
-      // selected PIN. This prevents unrelated villages sharing a PIN elsewhere
-      // in the state/district from leaking into the dropdown.
-      try{
-        const payload=await getJSON(VILLAGE+'?subdistrict='+encodeURIComponent(selectedMandal.code));
-        let raw=rows(payload);
-        if(payload && payload.data && !Array.isArray(payload.data) && Array.isArray(payload.data.villages)) raw=payload.data.villages;
-        const matching=raw.filter(x=>{
-          const rowPin=String(first(x,pinKeys)||'').replace(/\D/g,'');
-          return rowPin===pin && rowMatchesMandal(x);
-        });
-        const list=normaliseVillageRows(matching);
-        if(list.length){
-          fill(village,'Select Village ('+list.length+' matched records)',list,false);
-          return;
-        }
-        lastError=new Error('No LGD village records match both Mandal '+selectedMandal.name+' and PIN '+pin);
-      }catch(err){lastError=err;}
 
-      // Fallback PIN query is accepted only if its records explicitly identify
-      // the selected Mandal by LGD code or exact Mandal name. Never show a
-      // state-wide PIN result without a Mandal match.
+      const pinKeys=['pinCode','pincode','pin_code','PIN','PINCODE','pin','villagePinCode','village_pincode','pincodeNumber','postalCode','postal_code','pinCodes','pincodes'];
+      const subdistrictKeys=['subdistrictCode','subdistrict_code','sub_district_code','subDistrictCode','lgdSubdistrictCode','subdistrict_lgd_code','sub_district_lgd_code'];
+      const districtKeys=['districtCode','district_code','lgdDistrictCode'];
+      const stateKeys=['stateCode','state_code','lgdStateCode'];
+      const nameKeys=['villageNameEnglish','village_name_english','villageName','village_name','name','english_name','village','title'];
+      const codeKeys=['villageCode','village_code','lgd_code','lgdCode','code','id'];
+      const valuesFor=(x,keys)=>{
+        for(const k of keys){
+          const v=x && x[k];
+          if(v!==undefined && v!==null && v!=='') return Array.isArray(v)?v:[v];
+        }
+        return [];
+      };
+      const dataRows=payload=>{
+        if(Array.isArray(payload)) return payload;
+        if(Array.isArray(payload?.data)) return payload.data;
+        for(const k of ['villages','items','results','records']){
+          if(Array.isArray(payload?.data?.[k])) return payload.data[k];
+          if(Array.isArray(payload?.[k])) return payload[k];
+        }
+        return [];
+      };
+      const rowName=x=>String(typeof x==='string'?x:first(x,nameKeys)||'').trim();
+      const rowCode=x=>String(first(x,codeKeys)||rowName(x)).trim();
+      const pinMatches=x=>valuesFor(x,pinKeys).some(v=>{
+        if(typeof v==='object' && v) v=first(v,['pincode','pinCode','pin','code']);
+        return String(v||'').replace(/\D/g,'')===pin;
+      });
+      const sameOrMissing=(x,keys,expected)=>{
+        const value=String(first(x,keys)||'').trim();
+        return !value || norm(value)===norm(expected);
+      };
+      const matchesSelectedArea=x=>{
+        const subCode=String(first(x,subdistrictKeys)||'').trim();
+        if(subCode) return subCode===String(selectedMandal.code);
+        const subName=String(first(x,['subdistrictName','subdistrict_name','sub_district_name','subdistrict','sub_district'])||'').trim();
+        return !subName || norm(subName)===norm(selectedMandal.name);
+      };
+      const normalise=raw=>{
+        const m=new Map();
+        (raw||[]).forEach(x=>{
+          const name=rowName(x),code=rowCode(x);
+          if(name) m.set(norm(name),{name,code:code||name});
+        });
+        return [...m.values()].sort((a,b)=>a.name.localeCompare(b.name,'en'));
+      };
+
+      fill(village,'Loading villages for '+postName+'…',[],true);
+      let pinRows=[], areaRows=[], pinError=null, areaError=null;
       try{
         const payload=await getJSON(VILLAGE+'?pincode='+encodeURIComponent(pin));
-        let raw=rows(payload);
-        if(payload && payload.data && !Array.isArray(payload.data) && Array.isArray(payload.data.villages)) raw=payload.data.villages;
-        const matching=raw.filter(x=>{
-          const rowPin=String(first(x,pinKeys)||'').replace(/\D/g,'');
-          return rowPin===pin && rowMatchesMandal(x);
+        pinRows=dataRows(payload).filter(x=>{
+          const hasPin=valuesFor(x,pinKeys).length>0;
+          return (!hasPin || pinMatches(x)) &&
+            sameOrMissing(x,stateKeys,state.value) &&
+            sameOrMissing(x,districtKeys,district.value) &&
+            matchesSelectedArea(x);
         });
-        const list=normaliseVillageRows(matching);
-        if(list.length){
-          fill(village,'Select Village ('+list.length+' matched records)',list,false);
-          return;
-        }
-        lastError=new Error('PIN lookup did not provide verifiable Mandal-matched villages');
-      }catch(err){lastError=err;}
+      }catch(err){pinError=err;}
 
-      console.error('NISAR village lookup failed for '+postName+', PIN '+pin,lastError);
-      fill(village,'No verified villages found for this Post Office / PIN',[],false);
+      let list=normalise(pinRows);
+      if(list.length){
+        fill(village,'Select Village ('+list.length+' PIN-matched)',list,false);
+        return;
+      }
+
+      try{
+        const payload=await getJSON(VILLAGE+'?subdistrict='+encodeURIComponent(selectedMandal.code));
+        areaRows=dataRows(payload).filter(x=>
+          matchesSelectedArea(x) &&
+          sameOrMissing(x,stateKeys,state.value) &&
+          sameOrMissing(x,districtKeys,district.value)
+        );
+      }catch(err){areaError=err;}
+
+      list=normalise(areaRows);
+      if(list.length){
+        fill(village,'Select Village ('+list.length+' Mandal villages; PIN mapping unavailable)',list,false);
+        console.warn('NISAR: showing selected Mandal villages because PIN '+pin+' has no verifiable LGD village mapping for '+postName+'.',pinError||areaError||'No PIN-matched rows.');
+        return;
+      }
+
+      console.error('NISAR village lookup failed for '+postName+', PIN '+pin,{pinError,areaError});
+      fill(village,'Village list unavailable — tap to retry',[],false);
       village.disabled=false;
     }
     city.addEventListener('change',async e=>{

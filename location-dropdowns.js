@@ -109,38 +109,53 @@
     const city=makeSelect(cityOld,form,cfg.cityName||'city',cfg.cityId||'ndsCityMandal','City / Mandal');
     const post=makeSelect(postOld,form,cfg.postName||'postOffice',cfg.postId||'ndsPostOffice','Post Office');
     const village=makeSelect(villageOld,form,cfg.villageName||'village',cfg.villageId||'ndsVillage','Village');
-    // Manual village entry belongs directly inside the Village field wrapper.
-    // Keeping it inside the same label ensures it follows the Village control
-    // when the location fields are reordered into the form grid.
+    // Manual village entry fallback. Keep it INSIDE the Village field label so
+    // it moves with Village when the location controls are reordered in the grid.
     const manualVillageId=(cfg.villageId||'ndsVillage')+'Manual';
     let manualVillage=form.querySelector('#'+manualVillageId);
-    if(!manualVillage){
-      const villageLabel=village.closest('label');
-      const manualWrap=document.createElement('div');
+    let manualWrap=manualVillage && manualVillage.closest('.nds-manual-village-label');
+    if(!manualWrap){
+      manualWrap=document.createElement('div');
       manualWrap.className='nds-manual-village-label';
       manualWrap.style.display='block';
       manualWrap.style.width='100%';
       manualWrap.style.marginTop='8px';
       manualWrap.style.fontWeight='600';
-      const manualCaption=document.createElement('span');
+    }
+    // Remove any old plain-text caption from a previously misplaced wrapper.
+    [...manualWrap.childNodes].forEach(node=>{ if(node.nodeType===3 && node.textContent.trim()) node.remove(); });
+    let manualCaption=manualWrap.querySelector('.nds-manual-village-caption');
+    if(!manualCaption){
+      manualCaption=document.createElement('span');
+      manualCaption.className='nds-manual-village-caption';
       manualCaption.textContent='Village not listed? Enter village name manually';
       manualCaption.style.display='block';
-      manualWrap.append(manualCaption);
+      manualWrap.prepend(manualCaption);
+    }
+    if(!manualVillage){
       manualVillage=document.createElement('input');
       manualVillage.type='text';
       manualVillage.id=manualVillageId;
       manualVillage.name=(cfg.villageName||'village')+'Manual';
       manualVillage.maxLength=100;
-      manualVillage.style.display='block';
-      manualVillage.style.width='100%';
-      manualVillage.style.boxSizing='border-box';
-      manualVillage.style.minHeight='42px';
-      manualVillage.style.marginTop='6px';
       manualVillage.autocomplete='address-level2';
       manualVillage.placeholder='Type your village name';
       manualVillage.setAttribute('aria-label','Enter village name manually');
-      manualWrap.append(manualVillage);
-      if(villageLabel) villageLabel.append(manualWrap);
+    }
+    manualVillage.style.display='block';
+    manualVillage.style.width='100%';
+    manualVillage.style.boxSizing='border-box';
+    manualVillage.style.minHeight='42px';
+    manualVillage.style.marginTop='6px';
+    // Move any previously-created input/wrapper from its old grid position.
+    if(manualVillage.parentNode!==manualWrap) manualWrap.append(manualVillage);
+    const villageLabel=village.closest('label');
+    if(villageLabel){
+      if(manualWrap.parentNode!==villageLabel) villageLabel.append(manualWrap);
+    } else if(village.parentNode){
+      // Fallback for forms where the Village control is not wrapped in a label.
+      if(manualWrap.parentNode!==village.parentNode || manualWrap.previousElementSibling!==village)
+        village.insertAdjacentElement('afterend',manualWrap);
     }
     const syncManualVillage=()=>{
       const typed=String(manualVillage.value||'').trim().replace(/\s+/g,' ');

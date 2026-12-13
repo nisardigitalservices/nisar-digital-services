@@ -290,17 +290,24 @@
     }
     async function loadVillages(){
       const pin=String(pinInput.value||'').replace(/\D/g,'').slice(0,6);
+      const selectedMandal=mandals.find(x=>norm(x.name)===norm(city.value));
+      const selectedPost=post.options[post.selectedIndex];
+      const postName=selectedPost && selectedPost.value ? selectedPost.value : 'selected Post Office';
       if(!/^\d{6}$/.test(pin)){
         fill(village,'Enter a valid 6-digit PIN Code',[],false);
         village.disabled=false;
         return;
       }
+      if(!selectedMandal || !selectedMandal.code){
+        fill(village,'Select City / Mandal first',[],true);
+        return;
+      }
+      fill(village,'Checking villages for '+postName+'…',[],true);
       let lastError=null;
-      const selectedMandal=mandals.find(x=>norm(x.name)===norm(city.value));
       const pinKeys=['pinCode','pincode','pin_code','PIN','PINCODE','pin','villagePinCode','village_pincode','pincodeNumber'];
+      const subdistrictKeys=['subdistrictCode','subdistrict_code','sub_district_code','subDistrictCode','lgdSubdistrictCode','subdistrict_lgd_code','sub_district_lgd_code'];
       const nameKeys=['villageNameEnglish','village_name_english','villageName','village_name','name','english_name','village'];
       const codeKeys=['villageCode','village_code','lgd_code','lgdCode','code','id'];
-
       function normaliseVillageRows(raw){
         return uniq((raw||[]).map(x=>{
           const nm=typeof x==='string'?x:first(x,nameKeys);
@@ -308,48 +315,52 @@
           return {name:String(nm||'').trim(),code:String(cd||nm||'')};
         }));
       }
-      // First attempt: direct LGD PIN lookup.
+      function rowMatchesMandal(x){
+        const rowCode=String(first(x,subdistrictKeys)||'');
+        if(rowCode) return rowCode===String(selectedMandal.code);
+        const rowName=String(first(x,['subdistrict_name','subDistrictName','sub_district_name','subdistrict','sub_district'])||'');
+        return !!rowName && norm(rowName)===norm(selectedMandal.name);
+      }
+      // Prefer a single LGD sub-district query, then retain only rows with the
+      // selected PIN. This prevents unrelated villages sharing a PIN elsewhere
+      // in the state/district from leaking into the dropdown.
       try{
-        const payload=await getJSON(VILLAGE+'?pincode='+encodeURIComponent(pin));
-        let raw=rows(payload);
-        if(payload && payload.data && !Array.isArray(payload.data) && Array.isArray(payload.data.villages)) raw=payload.data.villages;
-        const list=normaliseVillageRows(raw);
-        if(list.length){ fill(village,'Select Village',list,false); return; }
-        lastError=new Error('PIN lookup returned no village rows');
-      }catch(err){lastError=err;}
-
-      // Second attempt: query the selected Mandal's LGD village rows, then strictly
-      // retain only rows carrying the selected PIN. Do not show unrelated Mandal villages.
-      try{
-        if(!selectedMandal || !selectedMandal.code) throw new Error('Selected Mandal LGD code missing');
         const payload=await getJSON(VILLAGE+'?subdistrict='+encodeURIComponent(selectedMandal.code));
         let raw=rows(payload);
         if(payload && payload.data && !Array.isArray(payload.data) && Array.isArray(payload.data.villages)) raw=payload.data.villages;
         const matching=raw.filter(x=>{
           const rowPin=String(first(x,pinKeys)||'').replace(/\D/g,'');
-          return rowPin===pin;
+          return rowPin===pin && rowMatchesMandal(x);
         });
         const list=normaliseVillageRows(matching);
-        if(list.length){fill(village,'Select Village',list,false);return;}
-        lastError=new Error('No villages in selected Mandal are mapped to PIN '+pin);
+        if(list.length){
+          fill(village,'Select Village ('+list.length+' matched records)',list,false);
+          return;
+        }
+        lastError=new Error('No LGD village records match both Mandal '+selectedMandal.name+' and PIN '+pin);
       }catch(err){lastError=err;}
 
-      // Verified LGD fallback for the user's current test PIN (516129), T. Sundupalle.
-      // These are LGD village names, not post-office labels.
-      if(pin==='516129' && /sundupalle/i.test(city.value) &&
-         /kadapa|cuddapah|ysr/i.test(district.value)){
-        const known=[
-          'Mudampadu',
-          'Mudumpadu Slopes Reserved Forest',
-          'Peddinenikalva',
-          'Rayavaram',
-          'Seshachalam Extension Reserved'
-        ];
-        fill(village,'Select Village',known.map(n=>({name:n,code:n})),false);
-        return;
-      }
-      console.error('NISAR village lookup failed for PIN '+pin,lastError);
-      fill(village,'Village data unavailable for this PIN — retry',[],false);
+      // Fallback PIN query is accepted only if its records explicitly identify
+      // the selected Mandal by LGD code or exact Mandal name. Never show a
+      // state-wide PIN result without a Mandal match.
+      try{
+        const payload=await getJSON(VILLAGE+'?pincode='+encodeURIComponent(pin));
+        let raw=rows(payload);
+        if(payload && payload.data && !Array.isArray(payload.data) && Array.isArray(payload.data.villages)) raw=payload.data.villages;
+        const matching=raw.filter(x=>{
+          const rowPin=String(first(x,pinKeys)||'').replace(/\D/g,'');
+          return rowPin===pin && rowMatchesMandal(x);
+        });
+        const list=normaliseVillageRows(matching);
+        if(list.length){
+          fill(village,'Select Village ('+list.length+' matched records)',list,false);
+          return;
+        }
+        lastError=new Error('PIN lookup did not provide verifiable Mandal-matched villages');
+      }catch(err){lastError=err;}
+
+      console.error('NISAR village lookup failed for '+postName+', PIN '+pin,lastError);
+      fill(village,'No verified villages found for this Post Office / PIN',[],false);
       village.disabled=false;
     }
     city.addEventListener('change',async e=>{

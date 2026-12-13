@@ -14,15 +14,18 @@
     for (const k of keys) if (o && o[k] !== undefined && o[k] !== null && o[k] !== '') return o[k];
     return '';
   };
-  const NAME_KEYS = ['name','name_english','english_name','villageNameEnglish','village_name_english','villageName','villageNameLocal','stateName','state_name','districtName',
+  const NAME_KEYS = ['name','name_english','english_name','villageNameEnglish','village_name_english','villageName','villageNameLocal','village_name_english','village_name_local','villageName','villagename','stateName','state_name','districtName',
     'district_name','subdistrict_name','sub_district_name','village_name','villageNameEnglish','village_name_english','title'];
   const CODE_KEYS = ['lgd_code','lgdCode','code','state_code','district_code','subdistrict_code',
     'sub_district_code','village_code','id'];
   async function getJSON(url) {
     if (cache.has(url)) return cache.get(url);
-    const promise = fetch(url, { mode:'cors', cache:'force-cache' }).then(r => {
+    const promise = fetch(url, { mode:'cors', cache:'no-store' }).then(r => {
       if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.json();
+      return r.json().then(body=>{
+        if(body && body.error) throw new Error(body.error.message||'API error');
+        return body;
+      });
     }).catch(e => { cache.delete(url); throw e; });
     cache.set(url, promise);
     return promise;
@@ -363,7 +366,7 @@
     ensure(document.querySelector('#docForm'),{
       state:'#docState',district:'#docDistrict',city:'#docCityMandal',
       post:'#docPostOffice',village:'#docVillage',
-      cityName:'cityMandal',postName:'postOffice',villageName:'village',pinName:'pinCode',pinId:'docPinCode',after:'[name="address"]'
+      cityName:'cityMandal',postName:'postOffice',villageName:'village',pin:'[name="pin"]',pinName:'pin',pinId:'docPinCode',after:'[name="address"]'
     });
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init);

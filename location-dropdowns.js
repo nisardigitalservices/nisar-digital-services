@@ -1,0 +1,40 @@
+/* NISAR cascading address fields. LGD village mirror (LGD-coded) + India Post PIN directory API. */
+(function(){
+'use strict';
+const LGD='https://mchittineni.github.io/india-village-finder/api/v1';
+const POST='https://api.postalpincode.in/postoffice/';
+const cache=new Map();
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+const get=(o,...keys)=>{for(const k of keys)if(o&&o[k]!=null)return o[k];return ''};
+async function json(url){if(cache.has(url))return cache.get(url);const p=fetch(url,{mode:'cors',cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()}).catch(e=>{cache.delete(url);throw e});cache.set(url,p);return p;}
+function arr(o,...keys){for(const k of keys)if(Array.isArray(o?.[k]))return o[k];return [];}
+function option(sel,label,items,disabled){sel.replaceChildren(new Option(label,''));items.forEach(x=>{const o=new Option(x.name,x.name);o.dataset.code=x.code||x.name;sel.add(o)});sel.disabled=!!disabled;}
+function makeSelect(name,id,label,required=true){const s=document.createElement('select');s.name=name;s.id=id;s.required=required;s.append(new Option(label,''));s.disabled=true;return s;}
+function addLabel(form,select,label,before){const wrap=document.createElement('label');wrap.append(document.createTextNode(label));wrap.append(select);if(before&&before.parentNode===form)form.insertBefore(wrap,before);else form.append(wrap);return wrap;}
+function enhance(form,config){if(!form||form.dataset.ndsLocationReady)return;form.dataset.ndsLocationReady='1';const state=form.querySelector(config.state),district=form.querySelector(config.district);if(!state||!district)return;
+ let city=form.querySelector(config.city);if(city&&city.tagName!=='SELECT'){const old=city;city=makeSelect(old.name||'city',old.id||'ndsCity','Select district first');old.parentNode.replaceChild(city,old);}
+ if(!city){city=makeSelect(config.cityName||'city',config.cityId||'ndsCity','Select district first');addLabel(form,city,'City / Mandal');}
+ let post=form.querySelector(config.post);if(post&&post.tagName!=='SELECT'){const old=post;post=makeSelect(old.name||'postOffice',old.id||'ndsPostOffice','Select City / Mandal first');old.parentNode.replaceChild(post,old);}if(!post){post=makeSelect(config.postName||'postOffice',config.postId||'ndsPostOffice','Select City / Mandal first');addLabel(form,post,'Post Office');}
+ let village=form.querySelector(config.village);if(village&&village.tagName!=='SELECT'){const old=village;village=makeSelect(old.name||'village',old.id||'ndsVillage','Select Post Office first');old.parentNode.replaceChild(village,old);}if(!village){village=makeSelect(config.villageName||'village',config.villageId||'ndsVillage','Select Post Office first');addLabel(form,village,'Village');}
+ // Keep visible order State, District, City/Mandal, Post Office, Village.
+ const labels=[state.closest('label'),district.closest('label'),city.closest('label'),post.closest('label'),village.closest('label')].filter(Boolean);
+ if(labels.length===5){const parent=labels[0].parentNode;labels.forEach(l=>parent.appendChild(l));}
+ let stateData=null,districtData=null,cityData=null;
+ const clear=(from)=>{if(from<=1)option(district,'Select state first',[],true);if(from<=2)option(city,'Select district first',[],true);if(from<=3)option(post,'Select City / Mandal first',[],true);if(from<=4)option(village,'Select Post Office first',[],true);};
+ async function loadStates(){try{const root=await json(LGD+'/index.json');stateData=arr(root,'states','items','data');if(!stateData.length)throw Error('LGD state index unavailable');const current=state.value;option(state,'Select state',stateData.map(x=>({name:get(x,'name','state_name','stateName'),code:get(x,'slug','code','state_code')})).filter(x=>x.name&&x.code),false);if(current)state.value=current;}catch(e){state.title='Could not load LGD state list. Check connection and retry.';}}
+ state.addEventListener('change',async e=>{e.stopImmediatePropagation();clear(1);if(!state.value)return;try{if(!stateData)await loadStates();const s=stateData.find(x=>norm(get(x,'name','state_name','stateName'))===norm(state.value));if(!s)throw Error('State not found in LGD index');const d=await json(LGD+'/states/'+encodeURIComponent(get(s,'slug','code','state_code'))+'.json');districtData=arr(d,'districts','items','data');option(district,'Select district',districtData.map(x=>({name:get(x,'name','district_name','districtName'),code:get(x,'code','lgd_code','district_code')})).filter(x=>x.name&&x.code),false);}catch(e){option(district,'District list unavailable — retry',[],true);console.warn('NISAR LGD districts',e);}},true);
+ district.addEventListener('change',async e=>{e.stopImmediatePropagation();clear(2);if(!district.value)return;try{const d=(districtData||[]).find(x=>norm(get(x,'name','district_name','districtName'))===norm(district.value));if(!d)throw Error('District code missing');const districtCode=get(d,'code','lgd_code','district_code');const payload=await json(LGD+'/districts/'+encodeURIComponent(districtCode)+'.json');cityData=arr(payload,'subdistricts','sub_districts','mandals','items','data');option(city,'Select City / Mandal',cityData.map(x=>({name:get(x,'name','subdistrict_name','sub_district_name','mandal'),code:get(x,'code','lgd_code','subdistrict_code','sub_district_code')})).filter(x=>x.name&&x.code),false);}catch(e){option(city,'City / Mandal list unavailable — retry',[],true);console.warn('NISAR LGD City/Mandal',e);}},true);
+ city.addEventListener('change',async e=>{e.stopImmediatePropagation();clear(3);if(!city.value)return;try{const list=await json(POST+encodeURIComponent(district.options[district.selectedIndex].text));const rows=Array.isArray(list)&&list[0]?.Status==='Success'?arr(list[0],'PostOffice'):[];const offices=rows.filter(x=>norm(get(x,'State'))===norm(state.options[state.selectedIndex].text)).map(x=>({name:get(x,'Name'),code:get(x,'Name')})).filter(x=>x.name);const unique=[...new Map(offices.map(x=>[norm(x.name),x])).values()].sort((a,b)=>a.name.localeCompare(b.name));option(post,'Select Post Office',unique,false);if(!unique.length)option(post,'No Post Office records for district',[],true);}catch(e){option(post,'Post Office list unavailable — retry',[],true);console.warn('India Post directory',e);}},true);
+ post.addEventListener('change',async e=>{e.stopImmediatePropagation();clear(4);if(!post.value||!city.value)return;try{const m=cityData.find(x=>norm(get(x,'name','subdistrict_name','sub_district_name','mandal'))===norm(city.value));if(!m)throw Error('City / Mandal code missing');const mandalCode=get(m,'code','lgd_code','subdistrict_code','sub_district_code');const payload=await json(LGD+'/subdistricts/'+encodeURIComponent(mandalCode)+'.json');const villages=arr(payload,'villages','items','data').map(x=>({name:get(x,'name','village_name'),code:get(x,'code','lgd_code','village_code','name')})).filter(x=>x.name&&x.code);option(village,'Select Village',villages,false);if(!villages.length)option(village,'Village list unavailable',[],true);}catch(e){option(village,'Village list unavailable — retry',[],true);console.warn('NISAR LGD villages',e);}},true);
+ loadStates();
+}
+function init(){
+ const configs=[
+ {form:'#pvcOrderForm',state:'#pvcState',district:'#pvcDistrict',city:'[name="mandal"]',post:'[name="postOffice"]',village:'[name="village"]'},
+ {form:'#applyForm',state:'#customerState',district:'#customerDistrict',city:'[name="customerCity"]',post:'[name="customerPostOffice"]',village:'[name="customerVillage"]',cityName:'customerCity',postName:'customerPostOffice',villageName:'customerVillage'},
+ {form:'#partnerRegisterForm',state:'#partnerState',district:'#partnerDistrict',city:'[name="city"]',post:'[name="postOffice"]',village:'[name="village"]'}
+ ];configs.forEach(c=>enhance(document.querySelector(c.form),c));
+ const doc=document.querySelector('#docForm');if(doc)enhance(doc,{state:'#docState',district:'#docDistrict',city:'#docCityMandal',post:'#docPostOffice',village:'#docVillage'});
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();

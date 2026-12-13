@@ -1,0 +1,37 @@
+NISAR DIGITAL SERVICES — LOCATION DROPDOWN UPDATE
+Source archive: nisar-digital-services-main.zip (uploaded 2026-12-13)
+
+Updated:
+- location-dropdowns.js: replaced the previous mismatched/partial hierarchy client with a consistent nationwide cascade.
+- Existing form markup is enhanced at runtime, retaining existing field names so current FormData submissions continue to include address values.
+
+Forms enhanced:
+- Retailer / Distributor registration (#partnerRegisterForm)
+- PVC card order (#pvcOrderForm)
+- Service application (#applyForm)
+- Resume / Marriage proposal (#docForm)
+
+Visible order in each form:
+State → District → City / Mandal → Post Office → Village
+
+Data providers:
+- States, districts, City/Mandal (LGD sub-districts): India LGD Index API
+  https://india-lgd-index-api.vercel.app/v1
+  The API documents 36 states/UTs, LGD codes, and CORS-enabled GET endpoints.
+- Villages: India API LGD villages endpoint
+  https://api.dharun.dev/v1/lgd/villages?subdistrict={LGD_CODE}
+  Its documentation says the data is sourced from data.gov.in / Ministry of Panchayati Raj LGD, refreshed monthly, and covers every state/district/sub-district/village.
+- Post Offices: Postal PIN Code API interface
+  https://api.postalpincode.in/postoffice/{DISTRICT}
+  This is a third-party interface for postal directory records, not a direct Department of Posts API.
+
+Operational notes:
+- Lists load online in the user's browser; the full dataset is not bundled in this ZIP.
+- Internet access and upstream API/CORS availability are required.
+- A selected City/Mandal loads Post Office options for the selected district; selecting a Post Office then loads Village options for the selected City/Mandal. This respects the requested field order while using LGD sub-district as the village parent.
+- If an upstream API fails or rate-limits, the affected dropdown displays an unavailable/retry message; it does not invent entries.
+- Live API calls and end-to-end browser testing could not be performed in this offline file-build environment. Test all states after deployment.
+- Existing backend files, wallet/commission logic, service catalogue, images/PNGs and unrelated pages were not intentionally modified.
+
+Attribution:
+Ministry of Panchayati Raj — Local Government Directory (LGD), Government Open Data License – India (GODL-India), via the documented India LGD Index / India API mirrors.

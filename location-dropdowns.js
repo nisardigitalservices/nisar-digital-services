@@ -5,7 +5,7 @@
   'use strict';
   const LGD = 'https://india-lgd-index-api.vercel.app/v1';
   const INDIA_API = 'https://api.dharun.dev/v1';
-  const VILLAGE = INDIA_API + '/lgd/villages?subdistrict=';
+  const VILLAGE = INDIA_API + '/lgd/villages';
   const POST = INDIA_API + '/pincode';
   const cache = new Map();
   const norm = v => String(v || '').toLowerCase().normalize('NFD')
@@ -14,8 +14,8 @@
     for (const k of keys) if (o && o[k] !== undefined && o[k] !== null && o[k] !== '') return o[k];
     return '';
   };
-  const NAME_KEYS = ['name','name_english','english_name','stateName','state_name','districtName',
-    'district_name','subdistrict_name','sub_district_name','village_name','title'];
+  const NAME_KEYS = ['name','name_english','english_name','villageNameEnglish','village_name_english','villageName','villageNameLocal','stateName','state_name','districtName',
+    'district_name','subdistrict_name','sub_district_name','village_name','villageNameEnglish','village_name_english','title'];
   const CODE_KEYS = ['lgd_code','lgdCode','code','state_code','district_code','subdistrict_code',
     'sub_district_code','village_code','id'];
   async function getJSON(url) {
@@ -31,6 +31,11 @@
     if (Array.isArray(payload)) return payload;
     for (const k of ['data','states','districts','subdistricts','sub_districts','villages','items','results','PostOffice']) {
       if (Array.isArray(payload && payload[k])) return payload[k];
+    }
+    if (payload && payload.data && typeof payload.data === 'object') {
+      for (const k of ['villages','items','results']) {
+        if (Array.isArray(payload.data[k])) return payload.data[k];
+      }
     }
     return [];
   }

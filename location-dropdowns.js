@@ -109,18 +109,23 @@
     const city=makeSelect(cityOld,form,cfg.cityName||'city',cfg.cityId||'ndsCityMandal','City / Mandal');
     const post=makeSelect(postOld,form,cfg.postName||'postOffice',cfg.postId||'ndsPostOffice','Post Office');
     const village=makeSelect(villageOld,form,cfg.villageName||'village',cfg.villageId||'ndsVillage','Village');
-    // Manual village entry fallback: keep the existing village field as the
-    // submitted value by creating/selecting an option for the typed name.
+    // Manual village entry belongs directly inside the Village field wrapper.
+    // Keeping it inside the same label ensures it follows the Village control
+    // when the location fields are reordered into the form grid.
     const manualVillageId=(cfg.villageId||'ndsVillage')+'Manual';
     let manualVillage=form.querySelector('#'+manualVillageId);
     if(!manualVillage){
-      const manualLabel=document.createElement('label');
-      manualLabel.className='nds-manual-village-label';
-      manualLabel.style.display='block';
-      manualLabel.style.width='100%';
-      manualLabel.style.marginTop='8px';
-      manualLabel.style.fontWeight='600';
-      manualLabel.append(document.createTextNode('Village not listed? Enter village name manually'));
+      const villageLabel=village.closest('label');
+      const manualWrap=document.createElement('div');
+      manualWrap.className='nds-manual-village-label';
+      manualWrap.style.display='block';
+      manualWrap.style.width='100%';
+      manualWrap.style.marginTop='8px';
+      manualWrap.style.fontWeight='600';
+      const manualCaption=document.createElement('span');
+      manualCaption.textContent='Village not listed? Enter village name manually';
+      manualCaption.style.display='block';
+      manualWrap.append(manualCaption);
       manualVillage=document.createElement('input');
       manualVillage.type='text';
       manualVillage.id=manualVillageId;
@@ -134,10 +139,8 @@
       manualVillage.autocomplete='address-level2';
       manualVillage.placeholder='Type your village name';
       manualVillage.setAttribute('aria-label','Enter village name manually');
-      manualLabel.append(manualVillage);
-      const villageLabel=village.closest('label');
-      if(villageLabel && villageLabel.parentNode) villageLabel.after(manualLabel);
-      else form.append(manualLabel);
+      manualWrap.append(manualVillage);
+      if(villageLabel) villageLabel.append(manualWrap);
     }
     const syncManualVillage=()=>{
       const typed=String(manualVillage.value||'').trim().replace(/\s+/g,' ');

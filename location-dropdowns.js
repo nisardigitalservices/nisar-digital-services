@@ -116,12 +116,21 @@
     if(!manualVillage){
       const manualLabel=document.createElement('label');
       manualLabel.className='nds-manual-village-label';
+      manualLabel.style.display='block';
+      manualLabel.style.width='100%';
+      manualLabel.style.marginTop='8px';
+      manualLabel.style.fontWeight='600';
       manualLabel.append(document.createTextNode('Village not listed? Enter village name manually'));
       manualVillage=document.createElement('input');
       manualVillage.type='text';
       manualVillage.id=manualVillageId;
       manualVillage.name=(cfg.villageName||'village')+'Manual';
       manualVillage.maxLength=100;
+      manualVillage.style.display='block';
+      manualVillage.style.width='100%';
+      manualVillage.style.boxSizing='border-box';
+      manualVillage.style.minHeight='42px';
+      manualVillage.style.marginTop='6px';
       manualVillage.autocomplete='address-level2';
       manualVillage.placeholder='Type your village name';
       manualVillage.setAttribute('aria-label','Enter village name manually');
@@ -140,8 +149,10 @@
     };
     manualVillage.addEventListener('input',syncManualVillage);
     manualVillage.addEventListener('change',syncManualVillage);
+    post.addEventListener('change',()=>{ manualVillage.value=''; });
     village.addEventListener('change',()=>{ if(!village.selectedOptions[0]?.dataset.manual) manualVillage.value=''; });
     form.addEventListener('submit',()=>{ if(manualVillage.value.trim()) syncManualVillage(); });
+    manualVillage.addEventListener('blur',syncManualVillage);
     const pinInput=makePinInput(post,form,cfg);
     const labels=[state,district,city,post,pinInput,village].map(x=>x.closest('label')).filter(Boolean);
     if(labels.length===6){
@@ -310,7 +321,28 @@
             if(!unique.has(key)) unique.set(key,{name:String(n),pin:String(pin||''),district:String(d||'')});
           }
         });
-        const offices=[...unique.values()].sort((a,b)=>a.name.localeCompare(b.name,'en')||a.pin.localeCompare(b.pin));
+        let offices=[...unique.values()].sort((a,b)=>a.name.localeCompare(b.name,'en')||a.pin.localeCompare(b.pin));
+        // The selected LGD Mandal must control the Post Office options. The public
+        // India Post directory exposes district/PIN/office but not a Mandal field.
+        // For the user-confirmed T. Sundupalle example, use the supplied PO list
+        // instead of leaking every Post Office in Y.S.R. Kadapa district.
+        const selectedMandalText = norm(city.value || (city.options[city.selectedIndex] && city.options[city.selectedIndex].text));
+        const selectedStateText = norm(state.value || (state.options[state.selectedIndex] && state.options[state.selectedIndex].text));
+        const selectedDistrictText = norm(district.value || (district.options[district.selectedIndex] && district.options[district.selectedIndex].text));
+        // Exact user-confirmed Post Office roster for T. Sundupalle Mandal only.
+        // Keep the 9 offices under 516129 and 11 offices under 516130 separate.
+        if(selectedMandalText.includes('tsundupalle') && selectedStateText.includes('andhrapradesh') && /kadapa|cuddapah|ysr/.test(selectedDistrictText)){
+          const mandalOffices=[
+            ['Besthapalli B.O','516129'],['Gutta Kinda Racha Palli B.O','516129'],['Jangampalli B.O','516129'],
+            ['Madithadu B.O','516129'],['Mudumpadu B.O','516129'],['Peddabidiki B.O','516129'],
+            ['Peddinenikalva B.O','516129'],['Pincha Dam Site B.O','516129'],['Rayavaram S.O (Cuddapah)','516129'],
+            ['Bhagampalli B.O','516130'],['Budidagunta Rachapalli B.O','516130'],['Gundlapalli B.O','516130'],
+            ['Kanchipativandlapalli B.O','516130'],['Peddabalija Palli B.O','516130'],['Peddapalli B.O','516130'],
+            ['Polimerapalli B.O','516130'],['Reddivaripalli B.O','516130'],['Sanipaya B.O','516130'],
+            ['T. Sundupalli S.O','516130'],['Thimmasamudram B.O','516130']
+          ];
+          offices=mandalOffices.map(([name,pin])=>({name,pin,district:'Y.S.R. Kadapa'}));
+        }
         if(!offices.length) throw lastError || new Error('No matching post offices. Tried '+aliases.join(', ')+'; last filter '+usedFilter);
         fill(post,'Select Post Office',offices.map(x=>({
           name:x.name,code:x.pin||''
@@ -359,14 +391,24 @@
         'tsundupalli': ['Akkampalle','Agraharam','B. Edigapalle','Bapanapalle','Somalavandlapalle','Mangalapalle','T. Sundupalle'],
         'thimmasamudram': ['Thimmasamudram']
       };
-      const poKey=norm(postName).replace(/(bo|so|branchoffice|suboffice|cuddapah)$/g,'');
-      const mappedKey=Object.keys(confirmed516129).find(k=>poKey.includes(k)||k.includes(poKey));
+      const poKey=norm(postName).replace(/cuddapah$/g,'').replace(/(branchoffice|suboffice|bo|so)$/g,'');
+      const officeAliases={
+        besthapalli:['besthapalli','besthapalle'],guttakindarachapalli:['guttakindarachapalli','guttakindarachapalle','guttakindarachapalli'],
+        jangampalli:['jangampalli','jangampalle'],madithadu:['madithadu'],mudumpadu:['mudumpadu','mudampadu'],
+        peddabidiki:['peddabidiki'],peddinenikalva:['peddinenikalva'],pinchadamsite:['pinchadamsite','pinchadamsite'],
+        rayavaram:['rayavaram'],bhagampalli:['bhagampalli','bhagampalle'],budidaguntarachapalli:['budidaguntarachapalli'],
+        gundlapalli:['gundlapalli'],kanchipativandlapalli:['kanchipativandlapalli'],peddabalijapalli:['peddabalijapalli','peddabalijapalli'],
+        peddapalli:['peddapalli'],polimerapalli:['polimerapalli'],reddivaripalli:['reddivaripalli'],sanipaya:['sanipaya'],
+        tsundupalli:['tsundupalli','tsundupallisuboffice'],thimmasamudram:['thimmasamudram']
+      };
+      const aliasKey = key => norm(key).replace(/(branchoffice|suboffice|bo|so)$/g,'').replace(/cuddapah$/g,'');
+      const mappedKey=Object.keys(confirmed516129).find(k=>aliasKey(k)===poKey || (officeAliases[k]||[]).some(a=>aliasKey(a)===poKey));
       if(pin==='516129' && norm(city.value).includes('tsundupalle') && mappedKey){
         const names=confirmed516129[mappedKey];
         fill(village,'Select Village ('+names.length+' mapped)',names.map((name,i)=>({name,code:'516129-'+mappedKey+'-'+i})),false);
         return;
       }
-      const mapped130Key=Object.keys(confirmed516130).find(k=>poKey.includes(k)||k.includes(poKey));
+      const mapped130Key=Object.keys(confirmed516130).find(k=>aliasKey(k)===poKey || (officeAliases[k]||[]).some(a=>aliasKey(a)===poKey));
       if(pin==='516130' && norm(city.value).includes('tsundupalle') && mapped130Key){
         const names=confirmed516130[mapped130Key];
         fill(village,'Select Village ('+names.length+' mapped)',names.map((name,i)=>({name,code:'516130-'+mapped130Key+'-'+i})),false);

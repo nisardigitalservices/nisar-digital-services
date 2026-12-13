@@ -14,12 +14,10 @@
     for (const k of keys) if (o && o[k] !== undefined && o[k] !== null && o[k] !== '') return o[k];
     return '';
   };
-  const NAME_KEYS = ['name','Name','name_english','english_name','stateNameEnglish','state_name_english','stateName','state_name',
-    'districtNameEnglish','district_name_english','districtName','district_name',
-    'subDistrictNameEnglish','subdistrictNameEnglish','sub_district_name_english','subdistrict_name','subDistrictName','sub_district_name','subdistrict','sub_district',
-    'villageNameEnglish','village_name_english','villageName','village_name','villageNameLocal','village_name_local','villagename','title','officename','officeName','postOffice'];
-  const CODE_KEYS = ['lgd_code','lgdCode','lgdCodeValue','code','stateCode','state_code','districtCode','district_code',
-    'subdistrictCode','subDistrictCode','subdistrict_code','sub_district_code','villageCode','village_code','id'];
+  const NAME_KEYS = ['name','name_english','english_name','villageNameEnglish','village_name_english','villageName','villageNameLocal','village_name_english','village_name_local','villageName','villagename','stateName','state_name','districtName',
+    'district_name','subdistrict_name','sub_district_name','village_name','villageNameEnglish','village_name_english','title'];
+  const CODE_KEYS = ['lgd_code','lgdCode','code','state_code','district_code','subdistrict_code',
+    'sub_district_code','village_code','id'];
   async function getJSON(url) {
     if (cache.has(url)) return cache.get(url);
     const promise = fetch(url, { mode:'cors', cache:'no-store' }).then(r => {
@@ -294,22 +292,31 @@
       const pin=String(pinInput.value||'').replace(/\D/g,'').slice(0,6);
       const selectedMandal=mandals.find(x=>norm(x.name)===norm(city.value));
       const selectedPost=post.options[post.selectedIndex];
-      const postName=selectedPost && selectedPost.value ? selectedPost.value : 'selected Post Office';
+      const postName=selectedPost && selectedPost.value ? selectedPost.value : '';
       if(!/^\d{6}$/.test(pin)){
         fill(village,'Enter a valid 6-digit PIN Code',[],false);
         village.disabled=false;
+        return;
+      }
+      if(!postName){
+        fill(village,'Select Post Office first',[],true);
         return;
       }
       if(!selectedMandal || !selectedMandal.code){
         fill(village,'Select City / Mandal first',[],true);
         return;
       }
-      fill(village,'Checking villages for '+postName+'…',[],true);
+      fill(village,'Finding villages assigned to '+postName+'…',[],true);
       let lastError=null;
-      const pinKeys=['pinCode','pincode','pin_code','PIN','PINCODE','pin','villagePinCode','village_pincode','pincodeNumber','pinCodeList','pincodes'];
-      const subdistrictKeys=['subdistrictCode','subDistrictCode','subdistrict_code','sub_district_code','lgdSubdistrictCode','subdistrict_lgd_code','sub_district_lgd_code','subdistrictLgdCode'];
-      const nameKeys=['villageNameEnglish','village_name_english','villageName','village_name','name','english_name','village','nameEnglish'];
-      const codeKeys=['villageCode','village_code','lgd_code','lgdCode','lgdCodeValue','code','id'];
+      const pinKeys=['pinCode','pincode','pin_code','PIN','PINCODE','pin','villagePinCode','village_pincode','pincodeNumber'];
+      const officeKeys=[
+        'postOfficeName','post_office_name','postOffice','post_office','postoffice',
+        'officeName','office_name','officename','poName','po_name','deliveryPostOffice',
+        'delivery_post_office','branchPostOffice','branch_post_office','postalOfficeName'
+      ];
+      const subdistrictKeys=['subdistrictCode','subdistrict_code','sub_district_code','subDistrictCode','lgdSubdistrictCode','subdistrict_lgd_code','sub_district_lgd_code'];
+      const nameKeys=['villageNameEnglish','village_name_english','villageName','village_name','name','english_name','village'];
+      const codeKeys=['villageCode','village_code','lgd_code','lgdCode','code','id'];
       function normaliseVillageRows(raw){
         return uniq((raw||[]).map(x=>{
           const nm=typeof x==='string'?x:first(x,nameKeys);
@@ -317,69 +324,47 @@
           return {name:String(nm||'').trim(),code:String(cd||nm||'')};
         }));
       }
-      function rowMatchesMandal(x){
-        const rowCode=String(first(x,subdistrictKeys)||'');
-        if(rowCode) return rowCode===String(selectedMandal.code);
-        const rowName=String(first(x,['subdistrict_name','subDistrictName','sub_district_name','subdistrict','sub_district'])||'');
-        return !!rowName && norm(rowName)===norm(selectedMandal.name);
+      function officeMatches(row){
+        const rowOffice=String(first(row,officeKeys)||'').trim();
+        // Strict association: a shared PIN alone is not enough to identify
+        // which Branch/Sub Post Office serves a village.
+        return !!rowOffice && norm(rowOffice)===norm(postName);
       }
-      // Prefer a single LGD sub-district query, then retain only rows with the
-      // selected PIN. This prevents unrelated villages sharing a PIN elsewhere
-      // in the state/district from leaking into the dropdown.
-      try{
-        const payload=await getJSON(VILLAGE+'?subdistrict='+encodeURIComponent(selectedMandal.code));
+      function validRow(row){
+        const rowPin=String(first(row,pinKeys)||'').replace(/\D/g,'');
+        if(rowPin && rowPin!==pin) return false;
+        const rowSub=String(first(row,subdistrictKeys)||'');
+        if(rowSub && rowSub!==String(selectedMandal.code)) return false;
+        return officeMatches(row);
+      }
+      async function extract(payload){
         let raw=rows(payload);
         if(payload && payload.data && !Array.isArray(payload.data) && Array.isArray(payload.data.villages)) raw=payload.data.villages;
-        const matching=raw.filter(x=>{
-          const rowPin=String(first(x,pinKeys)||'').replace(/\D/g,'');
-          return rowPin===pin && rowMatchesMandal(x);
-        });
-        const list=normaliseVillageRows(matching);
-        if(list.length){
-          fill(village,'Select Village ('+list.length+' matched records)',list,false);
-          return;
-        }
-        lastError=new Error('No LGD village records match both Mandal '+selectedMandal.name+' and PIN '+pin);
-      }catch(err){lastError=err;}
-
-      // Fallback PIN query is accepted only if its records explicitly identify
-      // the selected Mandal by LGD code or exact Mandal name. Never show a
-      // state-wide PIN result without a Mandal match.
+        return normaliseVillageRows(raw.filter(validRow));
+      }
+      // Query by selected PIN, but only accept records that explicitly identify
+      // the selected Post Office. Other offices sharing the same PIN are excluded.
       try{
         const payload=await getJSON(VILLAGE+'?pincode='+encodeURIComponent(pin));
-        let raw=rows(payload);
-        if(payload && payload.data && !Array.isArray(payload.data) && Array.isArray(payload.data.villages)) raw=payload.data.villages;
-        const matching=raw.filter(x=>{
-          const rowPin=String(first(x,pinKeys)||'').replace(/\D/g,'');
-          return rowPin===pin && rowMatchesMandal(x);
-        });
-        const list=normaliseVillageRows(matching);
+        const list=await extract(payload);
         if(list.length){
-          fill(village,'Select Village ('+list.length+' matched records)',list,false);
+          fill(village,'Select Village ('+list.length+' for '+postName+')',list,false);
           return;
         }
-        lastError=new Error('PIN lookup did not provide verifiable Mandal-matched villages');
+        lastError=new Error('The village source returned no records explicitly mapped to '+postName);
       }catch(err){lastError=err;}
-
-      // Important fallback: LGD's village directory can contain all villages
-      // for a sub-district without a PIN value on every row. Do not leave the
-      // village selector blank when the official sub-district list is available.
-      // These are labelled transparently because an exact post-office-to-village
-      // relationship is not guaranteed by the postal PIN directory.
-      try {
-        const payload=await getJSON(VILLAGE+'?subdistrict='+encodeURIComponent(selectedMandal.code));
-        let raw=rows(payload);
-        if(payload && payload.data && !Array.isArray(payload.data) && Array.isArray(payload.data.villages)) raw=payload.data.villages;
-        const matching=raw.filter(rowMatchesMandal);
-        const list=normaliseVillageRows(matching);
+      // Some datasets expose office-name filters directly.
+      try{
+        const payload=await getJSON(VILLAGE+'?postoffice='+encodeURIComponent(postName)+'&pincode='+encodeURIComponent(pin));
+        const list=await extract(payload);
         if(list.length){
-          fill(village,'Select Village ('+list.length+' Mandal villages; PIN mapping unavailable)',list,false);
-          village.title='LGD villages in the selected Mandal. Exact Post Office assignment may not be published for every village.';
+          fill(village,'Select Village ('+list.length+' for '+postName+')',list,false);
           return;
         }
-      } catch(fallbackError) { lastError=fallbackError; }
-      console.error('NISAR village lookup failed for '+postName+', PIN '+pin,lastError);
-      fill(village,'Village directory unavailable — tap to retry',[],false);
+        lastError=new Error('No exact Post Office-to-Village mapping for '+postName);
+      }catch(err){lastError=err;}
+      console.warn('NISAR exact Post Office village mapping unavailable:',postName,pin,lastError);
+      fill(village,'Exact village mapping unavailable for '+postName+' — refusing to show other offices’ villages',[],false);
       village.disabled=false;
     }
     city.addEventListener('change',async e=>{

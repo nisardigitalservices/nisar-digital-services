@@ -172,6 +172,24 @@
     form.addEventListener('submit',()=>{ if(manualVillage.value.trim()) syncManualVillage(); });
     manualVillage.addEventListener('blur',syncManualVillage);
     const pinInput=makePinInput(post,form,cfg);
+    // Keep the PIN field at the same compact height as the Village select.
+    // The manual-village control makes the Village label taller; prevent CSS
+    // grid stretching from expanding the neighbouring PIN label/input.
+    const pinLabel=pinInput.closest('label');
+    if(pinLabel){
+      pinLabel.classList.add('nds-pin-code-label');
+      pinLabel.style.alignSelf='start';
+      pinLabel.style.alignContent='start';
+      pinLabel.style.height='fit-content';
+      pinLabel.style.minHeight='0';
+      pinLabel.style.display='grid';
+      pinLabel.style.gap='7px';
+    }
+    pinInput.style.height='42px';
+    pinInput.style.minHeight='42px';
+    pinInput.style.maxHeight='42px';
+    pinInput.style.alignSelf='start';
+    pinInput.style.boxSizing='border-box';
     const labels=[state,district,city,post,pinInput,village].map(x=>x.closest('label')).filter(Boolean);
     if(labels.length===6){
       const parent=labels[0].parentNode;

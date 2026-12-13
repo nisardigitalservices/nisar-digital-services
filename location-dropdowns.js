@@ -248,29 +248,43 @@
     }
     async function loadVillages(){
       try {
-        const selected=mandals.find(x=>norm(x.name)===norm(city.value));
-        if(!selected) throw new Error('Mandal LGD code not found');
-        const payload=await getJSON(VILLAGE+encodeURIComponent(selected.code));
+        const selectedMandal=mandals.find(x=>norm(x.name)===norm(city.value));
+        const selectedPost=post.options[post.selectedIndex];
+        const pin=selectedPost && (selectedPost.dataset.code || '');
+        if(!selectedMandal) throw new Error('Mandal LGD code not found');
+        if(!/^\d{6}$/.test(String(pin))) throw new Error('Select a Post Office with a valid six-digit PIN code first');
+        // IMPORTANT: use the selected Post Office PIN, not the Mandal code.
+        // This returns only villages mapped to that PIN in the LGD village directory.
+        const payload=await getJSON(VILLAGE+'?pincode='+encodeURIComponent(pin));
         const villageRows=rows(payload);
-        const villages=uniq(villageRows.map(x=>({name:nameOf(x),code:codeOf(x)||nameOf(x)})));
-        if(!villages.length) throw new Error('Village list empty for selected Mandal');
+        const villages=uniq(villageRows.map(x=>({
+          name:nameOf(x),
+          code:codeOf(x)||nameOf(x)
+        })));
+        if(!villages.length) throw new Error('No LGD villages mapped to PIN '+pin);
         fill(village,'Select Village',villages,false);
       } catch(err) {
         fill(village,'Village list unavailable — tap to retry',[],false);
         village.disabled=false;
-        console.error('NISAR villages:',err);
+        console.error('NISAR villages by selected post office PIN:',err);
       }
     }
     city.addEventListener('change',async e=>{
       e.stopImmediatePropagation(); clear(3);
       if(!city.value)return;
-      await Promise.all([loadPostOffices(),loadVillages()]);
+      await loadPostOffices();
     },true);
-    post.addEventListener('change',e=>{ e.stopImmediatePropagation(); },true);
+    post.addEventListener('change',async e=>{
+      e.stopImmediatePropagation();
+      fill(village,'Loading villages for selected Post Office…',[],true);
+      if(post.value) await loadVillages();
+      else fill(village,'Select Post Office first',[],true);
+    },true);
     village.addEventListener('change',e=>{ e.stopImmediatePropagation(); },true);
     post.addEventListener('focus',()=>{ if(post.options.length===1 && city.value) loadPostOffices(); },{once:false});
     post.addEventListener('click',()=>{ if(post.options.length===1 && city.value) loadPostOffices(); },{once:false});
-    village.addEventListener('focus',()=>{ if(village.options.length===1 && city.value) loadVillages(); },{once:false});
+    village.addEventListener('focus',()=>{ if(village.options.length===1 && post.value) loadVillages(); },{once:false});
+    village.addEventListener('click',()=>{ if(village.options.length===1 && post.value) loadVillages(); },{once:false});
     village.addEventListener('click',()=>{ if(village.options.length===1 && city.value) loadVillages(); },{once:false});
     loadStates();
   }

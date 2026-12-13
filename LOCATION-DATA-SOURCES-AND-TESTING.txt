@@ -1,37 +1,46 @@
-NISAR DIGITAL SERVICES — LOCATION DROPDOWN UPDATE
-Source archive: nisar-digital-services-main.zip (uploaded 2026-12-13)
+NISAR DIGITAL SERVICES — LOCATION DROPDOWN FIX
 
-Updated:
-- location-dropdowns.js: replaced the previous mismatched/partial hierarchy client with a consistent nationwide cascade.
-- Existing form markup is enhanced at runtime, retaining existing field names so current FormData submissions continue to include address values.
+Files changed in this update:
+- location-dropdowns.js
 
-Forms enhanced:
-- Retailer / Distributor registration (#partnerRegisterForm)
-- PVC card order (#pvcOrderForm)
-- Service application (#applyForm)
-- Resume / Marriage proposal (#docForm)
+Forms targeted:
+- Retailer / Distributor partner registration form (#partnerRegisterForm)
+- All service application forms using #applyForm
+- PVC order form (#pvcOrderForm)
+- Resume and Marriage Proposal form (#docForm)
 
-Visible order in each form:
-State → District → City / Mandal → Post Office → Village
+Dropdown order:
+State / Union Territory -> District -> City / Mandal -> Post Office -> Village
 
-Data providers:
-- States, districts, City/Mandal (LGD sub-districts): India LGD Index API
-  https://india-lgd-index-api.vercel.app/v1
-  The API documents 36 states/UTs, LGD codes, and CORS-enabled GET endpoints.
-- Villages: India API LGD villages endpoint
-  https://api.dharun.dev/v1/lgd/villages?subdistrict={LGD_CODE}
-  Its documentation says the data is sourced from data.gov.in / Ministry of Panchayati Raj LGD, refreshed monthly, and covers every state/district/sub-district/village.
-- Post Offices: Postal PIN Code API interface
-  https://api.postalpincode.in/postoffice/{DISTRICT}
-  This is a third-party interface for postal directory records, not a direct Department of Posts API.
+Data sources used:
+- State, district and sub-district / mandal lists: India LGD Index API mirror, based on Local Government Directory data from the Ministry of Panchayati Raj. API documentation: https://india-lgd-index-api.vercel.app/docs
+- Village names and LGD codes: India API LGD villages endpoint. Its documentation identifies the source as LGD data published on data.gov.in: https://api.dharun.dev/docs/lgd
+- Post office names and PIN codes: India API Pincode endpoint. Its documentation identifies the source as the All India Pincode Directory, Department of Posts, published on data.gov.in: https://api.dharun.dev/docs/pincode
 
-Operational notes:
-- Lists load online in the user's browser; the full dataset is not bundled in this ZIP.
-- Internet access and upstream API/CORS availability are required.
-- A selected City/Mandal loads Post Office options for the selected district; selecting a Post Office then loads Village options for the selected City/Mandal. This respects the requested field order while using LGD sub-district as the village parent.
-- If an upstream API fails or rate-limits, the affected dropdown displays an unavailable/retry message; it does not invent entries.
-- Live API calls and end-to-end browser testing could not be performed in this offline file-build environment. Test all states after deployment.
-- Existing backend files, wallet/commission logic, service catalogue, images/PNGs and unrelated pages were not intentionally modified.
+Behavior in this update:
+- Post office list is fetched by the selected district and state from the All India Pincode Directory data.
+- Village list is fetched independently as soon as City / Mandal is selected, using its LGD sub-district code. It no longer waits for a Post Office selection, so a Post Office API issue cannot block the Village list.
+- Changing State, District or City / Mandal clears dependent selections.
+- No sample or fabricated location names are inserted.
 
-Attribution:
-Ministry of Panchayati Raj — Local Government Directory (LGD), Government Open Data License – India (GODL-India), via the documented India LGD Index / India API mirrors.
+Deployment:
+Replace location-dropdowns.js in the website root directory (same folder as index.html and app.js). This update does not require backend changes. The existing document-services.html script reference and script closing fix from the previous package should remain in place.
+
+Testing status:
+- JavaScript syntax check: passed.
+- Browser end-to-end testing against the live website and live APIs: not performed in this environment. Please test a few states/districts after deployment.
+
+
+POST OFFICE DIRECTORY FIX (V3)
+- Post office records are queried from India API's /v1/pincode search endpoint.
+- The endpoint supports exact district/state filters and pagination, and returns the
+  All India Pincode Directory published by the Department of Posts on data.gov.in.
+- LGD district labels can differ from postal-directory district labels. The dropdown
+  now tries common district-name variants (including removing trailing "Kadapa").
+- Results are paginated, and duplicate office names with different PIN codes are kept
+  distinct by showing the PIN beside the office name.
+- Official source catalogue: https://data.gov.in/resource/all-india-pincode-directory-till-last-month
+- API documentation: https://api.dharun.dev/docs/pincode
+- This is a monthly dataset snapshot, not a live India Post transaction API. Verify
+  critical addresses against https://www.indiapost.gov.in/locate-postoffice
+- Browser/live endpoint testing is still required after deployment.

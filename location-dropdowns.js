@@ -126,22 +126,44 @@
         fill(city,'Select City / Mandal',mandals,false);
       } catch(err) { fill(city,'City / Mandal list unavailable — retry',[],true); console.error('NISAR mandals:',err); }
     },true);
+    function districtAliases(value){
+      const base=String(value||'').trim();
+      const candidates=[base,base.replace(/\s+Kadapa$/i,'').trim(),base.replace(/\s+District$/i,'').trim(),base.replace(/\s+\(.*?\)$/,'').trim(),base.replace(/[.,]/g,'').replace(/\s+/g,' ').trim()];
+      const seen=new Set();
+      return candidates.filter(x=>x && !seen.has(norm(x)) && seen.add(norm(x)));
+    }
     async function loadPostOffices(){
       try {
-        const all=[]; let offset=0, total=Infinity;
-        while(offset<total && offset<5000){
-          const url=POST+'?'+new URLSearchParams({district:district.value,state:state.value,limit:'100',offset:String(offset)});
-          const payload=await getJSON(url);
-          const batch=rows(payload);
-          if(!batch.length) break;
-          batch.forEach(x=>{ const n=first(x,['name','Name','office','postOffice']); const pin=first(x,['pincode','Pincode','pin']); if(n) all.push({name:String(n),code:String(pin||n)}); });
-          total=Number(payload && payload.meta && payload.meta.total || (offset+batch.length));
-          offset+=batch.length;
-          if(batch.length<100) break;
+        const aliases=districtAliases(district.value);
+        let all=[], lastError=null;
+        for(const districtName of aliases){
+          const found=[];
+          let offset=0,total=Infinity;
+          try {
+            while(offset<total && offset<10000){
+              const url=POST+'?'+new URLSearchParams({district:districtName,state:state.value,limit:'100',offset:String(offset)});
+              const payload=await getJSON(url);
+              const batch=rows(payload);
+              if(!batch.length) break;
+              batch.forEach(x=>{
+                const n=first(x,['name','Name','office','postOffice']);
+                const pin=first(x,['pincode','Pincode','pin','pinCode']);
+                const officeState=first(x,['state','State']);
+                const officeDistrict=first(x,['district','District']);
+                if(n && (!officeState || norm(officeState)===norm(state.value))) found.push({name:String(n),pin:String(pin||''),district:String(officeDistrict||districtName)});
+              });
+              total=Number(payload && payload.meta && payload.meta.total || (offset+batch.length));
+              offset+=batch.length;
+              if(batch.length<100) break;
+            }
+            if(found.length){all=found;break;}
+          } catch(err){lastError=err;}
         }
-        const offices=uniq(all);
-        if(!offices.length) throw new Error('No post office records for selected district/state');
-        fill(post,'Select Post Office',offices,false);
+        const unique=new Map();
+        all.forEach(x=>{const key=norm(x.name)+'|'+x.pin;if(!unique.has(key))unique.set(key,x);});
+        const offices=[...unique.values()].sort((a,b)=>a.name.localeCompare(b.name,'en')||a.pin.localeCompare(b.pin));
+        if(!offices.length) throw lastError || new Error('No post office records for selected district/state; tried '+aliases.join(', '));
+        fill(post,'Select Post Office',offices.map(x=>({name:x.pin?x.name+' — '+x.pin:x.name,code:x.pin||x.name})),false);
       } catch(err) {
         fill(post,'Post Office list unavailable — tap to retry',[],false);
         post.disabled=false;
@@ -171,6 +193,7 @@
     post.addEventListener('change',e=>{ e.stopImmediatePropagation(); },true);
     village.addEventListener('change',e=>{ e.stopImmediatePropagation(); },true);
     post.addEventListener('focus',()=>{ if(post.options.length===1 && city.value) loadPostOffices(); },{once:false});
+    post.addEventListener('click',()=>{ if(post.options.length===1 && city.value) loadPostOffices(); },{once:false});
     village.addEventListener('focus',()=>{ if(village.options.length===1 && city.value) loadVillages(); },{once:false});
     loadStates();
   }

@@ -292,79 +292,91 @@
       const pin=String(pinInput.value||'').replace(/\D/g,'').slice(0,6);
       const selectedMandal=mandals.find(x=>norm(x.name)===norm(city.value));
       const selectedPost=post.options[post.selectedIndex];
-      const postName=selectedPost && selectedPost.value ? selectedPost.value : '';
+      const postName=selectedPost && selectedPost.value ? selectedPost.value : 'selected Post Office';
       if(!/^\d{6}$/.test(pin)){
         fill(village,'Enter a valid 6-digit PIN Code',[],false);
         village.disabled=false;
-        return;
-      }
-      if(!postName){
-        fill(village,'Select Post Office first',[],true);
         return;
       }
       if(!selectedMandal || !selectedMandal.code){
         fill(village,'Select City / Mandal first',[],true);
         return;
       }
-      fill(village,'Finding villages assigned to '+postName+'…',[],true);
+      fill(village,'Checking villages for '+postName+'…',[],true);
       let lastError=null;
       const pinKeys=['pinCode','pincode','pin_code','PIN','PINCODE','pin','villagePinCode','village_pincode','pincodeNumber'];
-      const officeKeys=[
-        'postOfficeName','post_office_name','postOffice','post_office','postoffice',
-        'officeName','office_name','officename','poName','po_name','deliveryPostOffice',
-        'delivery_post_office','branchPostOffice','branch_post_office','postalOfficeName'
-      ];
       const subdistrictKeys=['subdistrictCode','subdistrict_code','sub_district_code','subDistrictCode','lgdSubdistrictCode','subdistrict_lgd_code','sub_district_lgd_code'];
       const nameKeys=['villageNameEnglish','village_name_english','villageName','village_name','name','english_name','village'];
       const codeKeys=['villageCode','village_code','lgd_code','lgdCode','code','id'];
+      // A PIN and Mandal match is NOT enough when several Post Offices share a PIN.
+      // Accept a village only when the source row explicitly identifies the selected
+      // Post Office (or its office code); otherwise fail closed instead of guessing.
+      const officeNameKeys=['postOfficeName','post_office_name','postoffice_name','officeName','office_name','deliveryOffice','delivery_office','mappedPostOffice','mapped_post_office'];
+      const officeCodeKeys=['postOfficeCode','post_office_code','officeCode','office_code','postOfficeId','post_office_id','office_id'];
+      const selectedOfficeCode=String(selectedPost && selectedPost.dataset.code || '');
+      function rowMatchesPostOffice(x){
+        const rowOffice=String(first(x,officeNameKeys)||'');
+        const rowOfficeCode=String(first(x,officeCodeKeys)||'');
+        if(rowOffice && norm(rowOffice)===norm(postName)) return true;
+        if(rowOfficeCode && selectedOfficeCode && rowOfficeCode===selectedOfficeCode) return true;
+        return false;
+      }
       function normaliseVillageRows(raw){
         return uniq((raw||[]).map(x=>{
           const nm=typeof x==='string'?x:first(x,nameKeys);
           const cd=typeof x==='string'?x:first(x,codeKeys);
-          return {name:String(nm||'').trim(),code:String(cd||nm||'')};
+          let name=String(nm||'').trim();
+          // Apply the user's confirmed Madithadu village-name correction.
+          if(norm(postName)==='madithadubo' && norm(name)==='muslimpeta') name='Nadimithurakapalli';
+          return {name,code:String(cd||nm||'')};
         }));
       }
-      function officeMatches(row){
-        const rowOffice=String(first(row,officeKeys)||'').trim();
-        // Strict association: a shared PIN alone is not enough to identify
-        // which Branch/Sub Post Office serves a village.
-        return !!rowOffice && norm(rowOffice)===norm(postName);
+      function rowMatchesMandal(x){
+        const rowCode=String(first(x,subdistrictKeys)||'');
+        if(rowCode) return rowCode===String(selectedMandal.code);
+        const rowName=String(first(x,['subdistrict_name','subDistrictName','sub_district_name','subdistrict','sub_district'])||'');
+        return !!rowName && norm(rowName)===norm(selectedMandal.name);
       }
-      function validRow(row){
-        const rowPin=String(first(row,pinKeys)||'').replace(/\D/g,'');
-        if(rowPin && rowPin!==pin) return false;
-        const rowSub=String(first(row,subdistrictKeys)||'');
-        if(rowSub && rowSub!==String(selectedMandal.code)) return false;
-        return officeMatches(row);
-      }
-      async function extract(payload){
+      // Prefer a single LGD sub-district query, then retain only rows with the
+      // selected PIN. This prevents unrelated villages sharing a PIN elsewhere
+      // in the state/district from leaking into the dropdown.
+      try{
+        const payload=await getJSON(VILLAGE+'?subdistrict='+encodeURIComponent(selectedMandal.code));
         let raw=rows(payload);
         if(payload && payload.data && !Array.isArray(payload.data) && Array.isArray(payload.data.villages)) raw=payload.data.villages;
-        return normaliseVillageRows(raw.filter(validRow));
-      }
-      // Query by selected PIN, but only accept records that explicitly identify
-      // the selected Post Office. Other offices sharing the same PIN are excluded.
+        const matching=raw.filter(x=>{
+          const rowPin=String(first(x,pinKeys)||'').replace(/\D/g,'');
+          return rowPin===pin && rowMatchesMandal(x) && rowMatchesPostOffice(x);
+        });
+        const list=normaliseVillageRows(matching);
+        if(list.length){
+          fill(village,'Select Village ('+list.length+' matched records)',list,false);
+          return;
+        }
+        lastError=new Error('No source records explicitly map villages to Post Office '+postName+' (Mandal '+selectedMandal.name+', PIN '+pin+')'); 
+      }catch(err){lastError=err;}
+
+      // Fallback PIN query is accepted only if its records explicitly identify
+      // the selected Mandal by LGD code or exact Mandal name. Never show a
+      // state-wide PIN result without a Mandal match.
       try{
         const payload=await getJSON(VILLAGE+'?pincode='+encodeURIComponent(pin));
-        const list=await extract(payload);
+        let raw=rows(payload);
+        if(payload && payload.data && !Array.isArray(payload.data) && Array.isArray(payload.data.villages)) raw=payload.data.villages;
+        const matching=raw.filter(x=>{
+          const rowPin=String(first(x,pinKeys)||'').replace(/\D/g,'');
+          return rowPin===pin && rowMatchesMandal(x) && rowMatchesPostOffice(x);
+        });
+        const list=normaliseVillageRows(matching);
         if(list.length){
-          fill(village,'Select Village ('+list.length+' for '+postName+')',list,false);
+          fill(village,'Select Village ('+list.length+' matched records)',list,false);
           return;
         }
-        lastError=new Error('The village source returned no records explicitly mapped to '+postName);
+        lastError=new Error('PIN lookup did not provide verifiable Mandal + Post Office-matched villages');
       }catch(err){lastError=err;}
-      // Some datasets expose office-name filters directly.
-      try{
-        const payload=await getJSON(VILLAGE+'?postoffice='+encodeURIComponent(postName)+'&pincode='+encodeURIComponent(pin));
-        const list=await extract(payload);
-        if(list.length){
-          fill(village,'Select Village ('+list.length+' for '+postName+')',list,false);
-          return;
-        }
-        lastError=new Error('No exact Post Office-to-Village mapping for '+postName);
-      }catch(err){lastError=err;}
-      console.warn('NISAR exact Post Office village mapping unavailable:',postName,pin,lastError);
-      fill(village,'Exact village mapping unavailable for '+postName+' — refusing to show other offices’ villages',[],false);
+
+      console.error('NISAR village lookup failed for '+postName+', PIN '+pin,lastError);
+      fill(village,'No verified Post Office-specific villages found — source mapping unavailable',[],false);
       village.disabled=false;
     }
     city.addEventListener('change',async e=>{

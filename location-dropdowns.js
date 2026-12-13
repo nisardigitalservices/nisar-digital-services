@@ -8,6 +8,7 @@
   const VILLAGE = INDIA_API + '/lgd/villages';
   const POST = INDIA_API + '/pincode';
   const cache = new Map();
+  const postalCache = new Map();
   const norm = v => String(v || '').toLowerCase().normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
   const first = (o, keys) => {
@@ -103,6 +104,7 @@
     const state=form.querySelector(cfg.state), district=form.querySelector(cfg.district);
     if(!state || !district) return;
     form.dataset.ndsGeoReady='1';
+    let districtRequestId=0, mandalRequestId=0, postRequestId=0, villageRequestId=0;
     const cityOld=form.querySelector(cfg.city);
     const postOld=form.querySelector(cfg.post);
     const villageOld=form.querySelector(cfg.village);
@@ -159,17 +161,32 @@
     }
     const syncManualVillage=()=>{
       const typed=String(manualVillage.value||'').trim().replace(/\s+/g,' ');
-      if(!typed) return;
+      if(!typed){
+        manualVillage.required=false;
+        village.required=true;
+        return;
+      }
       let option=[...village.options].find(o=>o.value===typed);
       if(!option){ option=new Option(typed,typed); option.dataset.manual='true'; village.add(option); }
       village.value=typed;
       village.disabled=false;
+      // When a customer types a village manually, validate that field rather
+      // than requiring a pre-existing dropdown option before submit can fire.
+      village.required=false;
+      manualVillage.required=true;
     };
     manualVillage.addEventListener('input',syncManualVillage);
     manualVillage.addEventListener('change',syncManualVillage);
-    post.addEventListener('change',()=>{ manualVillage.value=''; });
-    village.addEventListener('change',()=>{ if(!village.selectedOptions[0]?.dataset.manual) manualVillage.value=''; });
-    form.addEventListener('submit',()=>{ if(manualVillage.value.trim()) syncManualVillage(); });
+    post.addEventListener('change',()=>{ manualVillage.value=''; manualVillage.required=false; village.required=true; });
+    village.addEventListener('change',()=>{
+      if(!village.selectedOptions[0]?.dataset.manual){
+        manualVillage.value=''; manualVillage.required=false; village.required=true;
+      }
+    });
+    form.addEventListener('submit',()=>{ if(manualVillage.value.trim()) syncManualVillage(); },true);
+    form.addEventListener('click',e=>{
+      if(e.target && e.target.matches('button[type="submit"],input[type="submit"]') && manualVillage.value.trim()) syncManualVillage();
+    },true);
     manualVillage.addEventListener('blur',syncManualVillage);
     const pinInput=makePinInput(post,form,cfg);
     // Keep the PIN field at the same compact height as the Village select.
@@ -219,35 +236,61 @@
         const old=state.value;
         fill(state,'Select State',states,false);
         if(old) state.value=old;
+        // If a state (e.g. Andhra Pradesh) is preselected in the HTML, load
+        // its District list immediately without forcing the user to reselect it.
+        if(state.value) await loadDistrictsForSelectedState();
       } catch(e) {
         fill(state,'State list unavailable — retry',[],true);
         console.error('NISAR state directory:',e);
       }
     }
-    state.addEventListener('change', async e=>{
-      e.stopImmediatePropagation(); clear(1);
-      if(!state.value)return;
+    async function loadDistrictsForSelectedState(){
+      const requestId=++districtRequestId, selectedState=state.value;
+      clear(1);
+      if(!selectedState)return;
+      fill(district,'Loading districts…',[],true);
       try {
-        const selected=states.find(x=>norm(x.name)===norm(state.value));
-        if(!selected) throw new Error('State LGD code not found');
+        const selected=states.find(x=>norm(x.name)===norm(selectedState));
+        if(!selected) throw new Error('State LGD code not found: '+selectedState);
         const p=await getJSON(LGD+'/districts?state='+encodeURIComponent(selected.code));
+        if(requestId!==districtRequestId || state.value!==selectedState)return;
         districts=uniq(rows(p));
         if(!districts.length) throw new Error('District list empty');
         fill(district,'Select District',districts,false);
-      } catch(err) { fill(district,'District list unavailable — retry',[],true); console.error('NISAR districts:',err); }
+      } catch(err) {
+        if(requestId===districtRequestId && state.value===selectedState){
+          fill(district,'District list unavailable — retry',[],false);
+          console.error('NISAR districts:',err);
+        }
+      }
+    }
+    state.addEventListener('change',e=>{
+      e.stopImmediatePropagation();
+      loadDistrictsForSelectedState();
     },true);
     district.addEventListener('change',async e=>{
-      e.stopImmediatePropagation(); clear(2);
-      if(!district.value)return;
+      e.stopImmediatePropagation();
+      const requestId=++mandalRequestId, selectedDistrict=district.value;
+      clear(2);
+      if(!selectedDistrict)return;
+      fill(city,'Loading City / Mandal…',[],true);
       try {
-        const selected=districts.find(x=>norm(x.name)===norm(district.value));
+        const selected=districts.find(x=>norm(x.name)===norm(selectedDistrict));
         if(!selected) throw new Error('District LGD code not found');
         const p=await getJSON(LGD+'/subdistricts?district='+encodeURIComponent(selected.code));
+        if(requestId!==mandalRequestId || district.value!==selectedDistrict)return;
         mandals=uniq(rows(p));
         if(!mandals.length) throw new Error('City / Mandal list empty');
         fill(city,'Select City / Mandal',mandals,false);
-      } catch(err) { fill(city,'City / Mandal list unavailable — retry',[],true); console.error('NISAR mandals:',err); }
+      } catch(err) {
+        if(requestId===mandalRequestId && district.value===selectedDistrict){
+          fill(city,'City / Mandal list unavailable — retry',[],false);
+          console.error('NISAR mandals:',err);
+        }
+      }
     },true);
+    district.addEventListener('focus',()=>{if(state.value && district.options.length===1)loadDistrictsForSelectedState();});
+    district.addEventListener('click',()=>{if(state.value && district.options.length===1)loadDistrictsForSelectedState();});
     function districtAliases(value){
       const base=String(value||'').trim();
       const candidates=[base,
@@ -270,6 +313,8 @@
     }
     async function postalRequest(params){
       const url=POST+'?'+new URLSearchParams(params);
+      if(postalCache.has(url)) return postalCache.get(url);
+      const pending=(async()=>{
       let last;
       for(let attempt=0;attempt<4;attempt++){
         try{
@@ -289,57 +334,87 @@
         }
       }
       throw last||new Error('Postal API unavailable');
+      })();
+      postalCache.set(url,pending);
+      try{return await pending;}catch(err){postalCache.delete(url);throw err;}
     }
     async function loadPostOffices(){
+      const requestId=++postRequestId;
+      const selectedMandalText=norm(city.value), selectedStateText=norm(state.value), selectedDistrictText=norm(district.value);
+      // The user's verified T. Sundupalle PO directory is local data. Return it
+      // immediately instead of waiting for the remote postal API and then
+      // replacing the remote result with this same local list.
+      if(selectedMandalText.includes('tsundupalle') && selectedStateText.includes('andhrapradesh') && /kadapa|cuddapah|ysr/.test(selectedDistrictText)){
+        const localOffices=[
+          ['Besthapalli B.O','516129'],['Gutta Kinda Racha Palli B.O','516129'],['Jangampalli B.O','516129'],
+          ['Madithadu B.O','516129'],['Mudumpadu B.O','516129'],['Peddabidiki B.O','516129'],
+          ['Peddinenikalva B.O','516129'],['Pincha Dam Site B.O','516129'],['Rayavaram S.O (Cuddapah)','516129'],
+          ['Bhagampalli B.O','516130'],['Budidagunta Rachapalli B.O','516130'],['Gundlapalli B.O','516130'],
+          ['Kanchipativandlapalli B.O','516130'],['Peddabalija Palli B.O','516130'],['Peddapalli B.O','516130'],
+          ['Polimerapalli B.O','516130'],['Reddivaripalli B.O','516130'],['Sanipaya B.O','516130'],
+          ['T. Sundupalli S.O','516130'],['Thimmasamudram B.O','516130']
+        ];
+        fill(post,'Select Post Office',localOffices.map(([name,pin])=>({name,code:pin})),false);
+        return;
+      }
+      const selectedDistrict=district.value, selectedState=state.value, selectedCity=city.value;
+      fill(post,'Loading Post Offices…',[],true);
       try {
         const aliases=districtAliases(district.value);
         const statesToTry=stateAliases(state.value);
         let all=[], lastError=null, usedFilter='';
-        // The API's documented district filter is an exact match. Try postal-directory
-        // spellings and both state name/code forms; paginate every successful match.
+        // Try exact district/state spellings concurrently. The old nested loops
+        // waited for several slow API timeouts before trying the next spelling.
+        const candidates=[];
         for(const districtName of aliases){
           for(const stateName of statesToTry){
-            try{
-              const firstPage=await postalRequest({district:districtName,state:stateName,limit:'100',offset:'0'});
-              let batch=rows(firstPage);
-              if(!batch.length) continue;
-              let combined=batch.slice();
-              const total=Number(firstPage && firstPage.meta && firstPage.meta.total || batch.length);
-              for(let offset=batch.length;offset<total && offset<10000;offset+=100){
-                const page=await postalRequest({district:districtName,state:stateName,limit:'100',offset:String(offset)});
-                const next=rows(page);
-                if(!next.length) break;
-                combined.push(...next);
-              }
-              all=combined;
-              usedFilter=districtName+' / '+stateName;
-              break;
-            }catch(err){lastError=err;}
+            candidates.push({district:districtName,state:stateName,limit:'100',offset:'0'});
           }
-          if(all.length) break;
         }
-        // Last-resort: query the selected district without a state filter. This handles
-        // source records where the postal state label differs from the LGD label.
+        let winningIndex=-1, firstPage=null;
+        try{
+          const winner=await Promise.any(candidates.map((params,i)=>postalRequest(params).then(value=>{
+            if(!rows(value).length)throw new Error('No postal offices for '+params.district);
+            return {index:i,value};
+          })));
+          winningIndex=winner.index;firstPage=winner.value;
+        }catch(err){lastError=err;}
+        if(requestId!==postRequestId || district.value!==selectedDistrict || state.value!==selectedState || city.value!==selectedCity)return;
+        if(winningIndex>=0){
+          const params=candidates[winningIndex], batch=rows(firstPage);
+          all=batch.slice();
+          usedFilter=params.district+' / '+params.state;
+          const total=Number(firstPage && firstPage.meta && firstPage.meta.total || batch.length);
+          if(total>batch.length){
+            const pages=[];
+            for(let offset=batch.length;offset<total && offset<10000;offset+=100)
+              pages.push(postalRequest({...params,offset:String(offset)}));
+            const pageResults=await Promise.allSettled(pages);
+            pageResults.forEach(r=>{if(r.status==='fulfilled')all.push(...rows(r.value));});
+          }
+        }
+        // Last-resort district-only requests are also concurrent.
         if(!all.length){
-          for(const districtName of aliases){
-            try{
-              const firstPage=await postalRequest({district:districtName,limit:'100',offset:'0'});
-              const batch=rows(firstPage);
-              if(!batch.length) continue;
-              let combined=batch.slice();
-              const total=Number(firstPage && firstPage.meta && firstPage.meta.total || batch.length);
-              for(let offset=batch.length;offset<total && offset<10000;offset+=100){
-                const page=await postalRequest({district:districtName,limit:'100',offset:String(offset)});
-                const next=rows(page);
-                if(!next.length) break;
-                combined.push(...next);
-              }
-              all=combined;
-              usedFilter=districtName;
-              break;
-            }catch(err){lastError=err;}
-          }
+          const fallbacks=aliases.map(districtName=>({district:districtName,limit:'100',offset:'0'}));
+          try{
+            const winner=await Promise.any(fallbacks.map((params,i)=>postalRequest(params).then(value=>{
+              if(!rows(value).length)throw new Error('No postal offices for '+params.district);
+              return {index:i,value};
+            })));
+            if(requestId!==postRequestId || district.value!==selectedDistrict || state.value!==selectedState || city.value!==selectedCity)return;
+            const params=fallbacks[winner.index], batch=rows(winner.value);
+            all=batch.slice();usedFilter=params.district;
+            const total=Number(winner.value?.meta?.total||batch.length);
+            if(total>batch.length){
+              const pages=[];
+              for(let offset=batch.length;offset<total && offset<10000;offset+=100)
+                pages.push(postalRequest({...params,offset:String(offset)}));
+              const pageResults=await Promise.allSettled(pages);
+              pageResults.forEach(r=>{if(r.status==='fulfilled')all.push(...rows(r.value));});
+            }
+          }catch(err){lastError=err;}
         }
+        if(requestId!==postRequestId || district.value!==selectedDistrict || state.value!==selectedState || city.value!==selectedCity)return;
         const wantedDistricts=new Set(aliases.map(norm));
         const wantedStates=new Set(statesToTry.map(norm));
         const unique=new Map();
@@ -380,16 +455,20 @@
           offices=mandalOffices.map(([name,pin])=>({name,pin,district:'Y.S.R. Kadapa'}));
         }
         if(!offices.length) throw lastError || new Error('No matching post offices. Tried '+aliases.join(', ')+'; last filter '+usedFilter);
+        if(requestId!==postRequestId || district.value!==selectedDistrict || state.value!==selectedState || city.value!==selectedCity)return;
         fill(post,'Select Post Office',offices.map(x=>({
           name:x.name,code:x.pin||''
         })),false);
       }catch(err){
+        if(requestId!==postRequestId || district.value!==selectedDistrict || state.value!==selectedState || city.value!==selectedCity)return;
         fill(post,'Post Office list unavailable — tap to retry',[],false);
         post.disabled=false;
         console.error('NISAR post offices:',err);
       }
     }
     async function loadVillages(){
+      const requestId=++villageRequestId;
+      const selectedCity=city.value, selectedPostValue=post.value;
       const pin=String(pinInput.value||'').replace(/\D/g,'').slice(0,6);
       const selectedMandal=mandals.find(x=>norm(x.name)===norm(city.value));
       const selectedPost=post.options[post.selectedIndex];
@@ -495,6 +574,7 @@
       // in the state/district from leaking into the dropdown.
       try{
         const payload=await getJSON(VILLAGE+'?subdistrict='+encodeURIComponent(selectedMandal.code));
+        if(requestId!==villageRequestId || city.value!==selectedCity || post.value!==selectedPostValue || String(pinInput.value).replace(/\D/g,'').slice(0,6)!==pin)return;
         let raw=rows(payload);
         if(payload && payload.data && !Array.isArray(payload.data) && Array.isArray(payload.data.villages)) raw=payload.data.villages;
         const matching=raw.filter(x=>{
@@ -514,6 +594,7 @@
       // state-wide PIN result without a Mandal match.
       try{
         const payload=await getJSON(VILLAGE+'?pincode='+encodeURIComponent(pin));
+        if(requestId!==villageRequestId || city.value!==selectedCity || post.value!==selectedPostValue || String(pinInput.value).replace(/\D/g,'').slice(0,6)!==pin)return;
         let raw=rows(payload);
         if(payload && payload.data && !Array.isArray(payload.data) && Array.isArray(payload.data.villages)) raw=payload.data.villages;
         const matching=raw.filter(x=>{

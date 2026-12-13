@@ -111,7 +111,7 @@
     const village=makeSelect(villageOld,form,cfg.villageName||'village',cfg.villageId||'ndsVillage','Village');
     const pinInput=makePinInput(post,form,cfg);
     const labels=[state,district,city,post,pinInput,village].map(x=>x.closest('label')).filter(Boolean);
-    if(labels.length===5){
+    if(labels.length===6){
       const parent=labels[0].parentNode;
       const anchor=cfg.after ? form.querySelector(cfg.after)?.closest('label') : null;
       if(anchor && anchor.parentNode===parent){
@@ -289,32 +289,55 @@
       }
     }
     async function loadVillages(){
-      try {
-        const pin=String(pinInput.value||'').replace(/\D/g,'').slice(0,6);
-        if(!/^\d{6}$/.test(pin)) throw new Error('Enter a valid six-digit PIN code');
-        const payload=await getJSON(VILLAGE+'?pincode='+encodeURIComponent(pin));
-        const villageRows=rows(payload);
-        const wantedState=norm(state.value);
-        const wantedDistricts=new Set(districtAliases(district.value).map(norm));
-        const matching=villageRows.filter(x=>{
-          const rowState=norm(first(x,['stateNameEnglish','state_name','state','statename']));
-          const rowDistrict=norm(first(x,['districtNameEnglish','district_name','district','districtname']));
-          const stateOK=!rowState || rowState===wantedState;
-          const districtOK=!rowDistrict || wantedDistricts.has(rowDistrict) ||
-            (wantedDistricts.has('ysr') && /ysr|kadapa|cuddapah/.test(rowDistrict));
-          return stateOK && districtOK;
-        });
-        const sourceRows=matching.length?matching:villageRows;
-        const villages=uniq(sourceRows.map(x=>({
-          name:nameOf(x),
-          code:codeOf(x)||nameOf(x)
-        })));
-        if(!villages.length) throw new Error('No villages found for PIN '+pin);
-        fill(village,'Select Village',villages,false);
-      } catch(err) {
-        fill(village,'Village list unavailable — check PIN and retry',[],false);
+      const pin=String(pinInput.value||'').replace(/\D/g,'').slice(0,6);
+      if(!/^\d{6}$/.test(pin)){
+        fill(village,'Enter a valid 6-digit PIN Code',[],false);
         village.disabled=false;
-        console.error('NISAR villages by PIN code:',err);
+        return;
+      }
+      let lastError=null;
+      // Source 1: LGD village-with-PIN dataset API.
+      try {
+        const payload=await getJSON(VILLAGE+'?pincode='+encodeURIComponent(pin));
+        let villageRows=rows(payload);
+        if(payload && payload.data && !Array.isArray(payload.data) && Array.isArray(payload.data.villages)){
+          villageRows=payload.data.villages;
+        }
+        const villages=uniq(villageRows.map(x=>{
+          const nm=first(x,['villageNameEnglish','village_name_english','villageName','village_name','name','english_name']);
+          const cd=first(x,['villageCode','village_code','lgd_code','lgdCode','code','id']);
+          return {name:String(nm||''),code:String(cd||nm||'')};
+        }));
+        if(villages.length){
+          fill(village,'Select Village',villages,false);
+          return;
+        }
+        lastError=new Error('LGD returned no village rows for PIN '+pin);
+      } catch(err){ lastError=err; }
+
+      // Source 2: independent static PIN-to-village index. Each file is keyed by PIN.
+      try {
+        const url='https://mchittineni.github.io/india-village-finder/api/v1/pincodes/'+encodeURIComponent(pin)+'.json';
+        const response=await fetch(url,{mode:'cors',cache:'no-store'});
+        if(response.status===404) throw new Error('No village mapping published for PIN '+pin);
+        if(!response.ok) throw new Error('Village index HTTP '+response.status);
+        const body=await response.json();
+        const raw=Array.isArray(body) ? body : (Array.isArray(body.villages) ? body.villages : []);
+        const villages=uniq(raw.map(x=>{
+          const nm=typeof x==='string'?x:first(x,['name','villageNameEnglish','village_name_english','village_name']);
+          const cd=typeof x==='string'?x:first(x,['lgd_code','lgdCode','villageCode','village_code','code','id']);
+          return {name:String(nm||''),code:String(cd||nm||'')};
+        }));
+        if(villages.length){
+          fill(village,'Select Village',villages,false);
+          return;
+        }
+        throw new Error('PIN index returned no villages for '+pin);
+      } catch(err){
+        console.error('NISAR LGD village source:',lastError);
+        console.error('NISAR PIN village index:',err);
+        fill(village,'Village list unavailable — verify PIN and retry',[],false);
+        village.disabled=false;
       }
     }
     city.addEventListener('change',async e=>{
@@ -340,6 +363,9 @@
     });
     pinInput.addEventListener('input',()=>{
       pinInput.value=pinInput.value.replace(/\D/g,'').slice(0,6);
+      if(pinInput.value.length===6){
+        fill(village,'PIN entered — load villages',[],true);
+      }
     });
     village.addEventListener('change',e=>{ e.stopImmediatePropagation(); },true);
     post.addEventListener('focus',()=>{ if(post.options.length===1 && city.value) loadPostOffices(); },{once:false});

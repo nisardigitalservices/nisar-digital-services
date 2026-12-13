@@ -4,8 +4,9 @@
 (function () {
   'use strict';
   const LGD = 'https://india-lgd-index-api.vercel.app/v1';
-  const VILLAGE = 'https://api.dharun.dev/v1/lgd/villages?subdistrict=';
-  const POST = 'https://api.postalpincode.in/postoffice/';
+  const INDIA_API = 'https://api.dharun.dev/v1';
+  const VILLAGE = INDIA_API + '/lgd/villages?subdistrict=';
+  const POST = INDIA_API + '/pincode';
   const cache = new Map();
   const norm = v => String(v || '').toLowerCase().normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
@@ -85,8 +86,7 @@
     const clear=(level)=>{
       if(level<=1) fill(district,'Select state first',[],true);
       if(level<=2) fill(city,'Select district first',[],true);
-      if(level<=3) fill(post,'Select City / Mandal first',[],true);
-      if(level<=4) fill(village,'Select Post Office first',[],true);
+      if(level<=3) { fill(post,'Select City / Mandal first',[],true); fill(village,'Select City / Mandal first',[],true); }
     };
     let states=[], districts=[], mandals=[];
     async function loadStates(){
@@ -126,31 +126,52 @@
         fill(city,'Select City / Mandal',mandals,false);
       } catch(err) { fill(city,'City / Mandal list unavailable — retry',[],true); console.error('NISAR mandals:',err); }
     },true);
-    city.addEventListener('change',async e=>{
-      e.stopImmediatePropagation(); clear(3);
-      if(!city.value)return;
+    async function loadPostOffices(){
       try {
-        const p=await getJSON(POST+encodeURIComponent(district.value));
-        const arr=Array.isArray(p)&&p[0]&&p[0].Status==='Success' ? (p[0].PostOffice||[]) : [];
-        const offices=arr.filter(x=>norm(x.State)===norm(state.value)).map(x=>({name:x.Name,code:x.Pincode||x.Name}));
-        const unique=uniq(offices);
-        if(!unique.length) throw new Error('No Post Office records for this district');
-        fill(post,'Select Post Office',unique,false);
-      } catch(err) { fill(post,'Post Office list unavailable — retry',[],true); console.error('NISAR post offices:',err); }
-    },true);
-    post.addEventListener('change',async e=>{
-      e.stopImmediatePropagation(); clear(4);
-      if(!post.value || !city.value)return;
+        const all=[]; let offset=0, total=Infinity;
+        while(offset<total && offset<5000){
+          const url=POST+'?'+new URLSearchParams({district:district.value,state:state.value,limit:'100',offset:String(offset)});
+          const payload=await getJSON(url);
+          const batch=rows(payload);
+          if(!batch.length) break;
+          batch.forEach(x=>{ const n=first(x,['name','Name','office','postOffice']); const pin=first(x,['pincode','Pincode','pin']); if(n) all.push({name:String(n),code:String(pin||n)}); });
+          total=Number(payload && payload.meta && payload.meta.total || (offset+batch.length));
+          offset+=batch.length;
+          if(batch.length<100) break;
+        }
+        const offices=uniq(all);
+        if(!offices.length) throw new Error('No post office records for selected district/state');
+        fill(post,'Select Post Office',offices,false);
+      } catch(err) {
+        fill(post,'Post Office list unavailable — tap to retry',[],false);
+        post.disabled=false;
+        console.error('NISAR post offices:',err);
+      }
+    }
+    async function loadVillages(){
       try {
         const selected=mandals.find(x=>norm(x.name)===norm(city.value));
         if(!selected) throw new Error('Mandal LGD code not found');
-        const p=await getJSON(VILLAGE+encodeURIComponent(selected.code));
-        const villageRows=rows(p);
+        const payload=await getJSON(VILLAGE+encodeURIComponent(selected.code));
+        const villageRows=rows(payload);
         const villages=uniq(villageRows.map(x=>({name:nameOf(x),code:codeOf(x)||nameOf(x)})));
         if(!villages.length) throw new Error('Village list empty for selected Mandal');
         fill(village,'Select Village',villages,false);
-      } catch(err) { fill(village,'Village list unavailable — retry',[],true); console.error('NISAR villages:',err); }
+      } catch(err) {
+        fill(village,'Village list unavailable — tap to retry',[],false);
+        village.disabled=false;
+        console.error('NISAR villages:',err);
+      }
+    }
+    city.addEventListener('change',async e=>{
+      e.stopImmediatePropagation(); clear(3);
+      if(!city.value)return;
+      await Promise.all([loadPostOffices(),loadVillages()]);
     },true);
+    post.addEventListener('change',e=>{ e.stopImmediatePropagation(); },true);
+    village.addEventListener('change',e=>{ e.stopImmediatePropagation(); },true);
+    post.addEventListener('focus',()=>{ if(post.options.length===1 && city.value) loadPostOffices(); },{once:false});
+    village.addEventListener('focus',()=>{ if(village.options.length===1 && city.value) loadVillages(); },{once:false});
     loadStates();
   }
   function init(){

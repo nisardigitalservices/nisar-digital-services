@@ -4,7 +4,7 @@
 .doc-view-btn.active{background:#173f73;color:#fff;border-color:#173f73;box-shadow:0 3px 10px #173f7330}
 #documentHistorySection[hidden],#docForm[hidden]{display:none!important}
 .doc-back{display:inline-flex;align-items:center;gap:9px;padding:10px 15px;border-radius:999px;background:#173f73;color:#fff;text-decoration:none;font-weight:700;box-shadow:0 2px 8px #173f7330}.doc-back span{font-size:24px;line-height:1}.doc-back:focus-visible{outline:3px solid #d5b45c;outline-offset:2px}body{margin:0;background:#f5f7fb;color:#24334a;font:15px Arial,sans-serif}.wrap{max-width:980px;margin:24px auto;padding:16px}.panel{background:white;padding:24px;border-radius:18px;box-shadow:0 8px 28px #18375a12}.brand{color:#174f86;font-weight:900;letter-spacing:.4px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.tabs a,.btn{border:0;border-radius:10px;padding:11px 15px;background:#e9eff8;color:#17456d;text-decoration:none;font-weight:700;cursor:pointer}.tabs a.active,.btn.primary{background:#db2777;color:#fff}form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}form>label{min-width:0}select[multiple]{min-height:110px} .photo-pick{border:1px solid #e8b4ce}label{display:grid;gap:6px;font-weight:700;color:#40546b}input,select,textarea{width:100%;min-height:42px;padding:10px;border:1px solid #ccd8e5;border-radius:8px;font:inherit}textarea{min-height:76px}.wide{grid-column:1/-1}.photo-row{display:flex;align-items:center;gap:12px}.photo-row input{display:none}.photo-pick{display:inline-block;background:#fce7f3;color:#9d174d;border-radius:9px;padding:12px;cursor:pointer;font-weight:800}.photo-preview{width:150px;height:180px;max-width:100%;object-fit:contain;object-position:center;background:#fff;border:2px var(--ref-border-style) var(--ref-accent);border-radius:8px}.choices{display:flex;gap:8px;flex-wrap:wrap}.choices label{display:flex;align-items:center;gap:5px;font-weight:500}.choices input{width:auto;min-height:0}.notice{background:#fff1f7;color:#8b1b55;padding:12px;border-radius:10px}.muted{color:#66778a;font-size:13px}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.status{font-weight:700;color:#087a55}.test-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.test-grid button{border:1px solid #d6deea;border-radius:8px;padding:9px 5px;background:#f8fafc;color:#25415f;font-weight:700;cursor:pointer}.test-grid button:active{transform:scale(.98)}@media(max-width:650px){.test-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}.resume-preview{display:none}.resume-preview.show{display:block;margin-top:20px;padding:25px;background:#fff;border:1px solid #ddd}.resume-preview img{max-width:105px;max-height:125px;object-fit:cover;float:right}.resume-preview h1{color:var(--theme,#174f86)}@media(max-width:650px){form{grid-template-columns:1fr}.wrap{padding:10px}.panel{padding:17px}}
-</style><script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" defer></script></head><body><main class="wrap"><nav class="doc-topbar" aria-label="Document navigation"><a class="doc-back" href="index.html#serviceDirectory" aria-label="Back to Services Dashboard" title="Back to Services Dashboard"><span aria-hidden="true">←</span><b>Back to Portal</b></a></nav><section class="panel"><div class="brand">NISAR DIGITAL SERVICES</div><h1 id="pageTitle">Create Professional Resume</h1><div class="notice">₹50 one-time activation fee per service + ₹50 per entry. Retailer / Distributor commission: ₹2 per entry. PDF becomes available after successful valid wallet payment.</div>
+</style><script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" defer></script></head><body><main class="wrap"><nav class="doc-topbar" aria-label="Document navigation"><a class="doc-back" href="index.html#services" aria-label="Back to Portal" title="Back to Portal"><span aria-hidden="true">←</span><b>Back to Portal</b></a></nav><section class="panel"><div class="brand">NISAR DIGITAL SERVICES</div><h1 id="pageTitle">Create Professional Resume</h1><div class="notice">₹50 one-time activation fee per service + ₹50 per entry. Retailer / Distributor commission: ₹2 per entry. PDF becomes available after successful valid wallet payment.</div>
 <div class="doc-view-switch" role="group" aria-label="Document service navigation">
  <button type="button" class="doc-view-btn active" id="showDocumentForm">✍️ Create Document</button>
  <button type="button" class="doc-view-btn" id="showDocumentHistory">🗂️ History</button>
@@ -18,7 +18,7 @@
 <div class="wide" id="resumeFields"><h3>Resume Details</h3><label>Marital Status<select name="maritalStatus"><option value="Unmarried" selected>Unmarried</option><option>Married</option><option>Divorced</option><option>Widowed</option></select></label><label>Occupation<select name="resumeOccupationType" id="resumeOccupation"></select></label><label>Qualification Level (select all that apply)<select name="qualificationLevels" id="qualificationLevels" multiple size="4"><option>10th / SSC</option><option>Intermediate / 12th</option><option>Diploma</option><option>Degree / Graduation</option><option>Post Graduation (PG)</option><option>Doctorate / PhD</option><option>Other</option></select><small class="muted">Select multiple qualifications using the list.</small></label><label>Career Objective<textarea name="objective"></textarea></label><label>Education<textarea name="education" placeholder="Qualification, institution, year, marks"></textarea></label><label>Work Experience<textarea name="experience" placeholder="Company, role, duration and responsibilities"></textarea></label><label>Skills<textarea name="skills"></textarea></label><label>Languages<textarea name="languages"></textarea></label><label>Projects / Achievements<textarea name="achievements"></textarea></label><label>Hobbies<textarea name="hobbies"></textarea></label><label>Cover Letter<textarea name="coverLetter" placeholder="Write a short cover letter for the job you are applying for"></textarea></label></div>
 <div class="wide" id="marriageFields" hidden><h3>Marriage Proposal Details</h3><label>Marital Status<select name="maritalStatus" id="maritalStatus"><option value="Unmarried">Unmarried</option><option value="Second Marriage">Second Marriage / Previously Married</option><option value="Widower">Widower</option></select></label><label>Mother's Name<input name="motherName" maxlength="100"></label><label>Profile / About Me<textarea name="about"></textarea></label><label>Family Type<select name="familyType"><option value="">Select family type</option><option>Nuclear Family</option><option>Joint Family</option><option>Extended Family</option><option>Other</option></select></label><label>Family Details<textarea name="family"></textarea></label><label>Family Values<textarea name="familyValues"></textarea></label><label>Native Place<input name="nativePlace"></label><label>Occupation<select name="marriageOccupationType" id="marriageOccupation"></select></label><label>Education<textarea name="occupation" placeholder="Enter education details, qualification, institution, year"></textarea></label><label>Income (optional)<input name="income"></label><label>Height<input name="heightStatus" placeholder="e.g. 5 ft 7 in"></label><label>Partner Age Preference<input name="partnerAge"></label><label>Partner Education Preference<input name="partnerEducation"></label><label>Partner Religion Preference<input name="partnerReligion"></label><label>Partner Caste Preference<input name="partnerCaste"></label><label>Partner Location Preference<input name="partnerLocation"></label><label>Partner Preference<textarea name="partnerPreference"></textarea></label><label>Other Expectations<textarea name="partnerOther"></textarea></label><label>Contact / Guardian Details<textarea name="guardian"></textarea></label></div>
 <div class="wide"><h3>Photo Option</h3><div class="choices"><label><input type="radio" name="photoMode" value="with" checked> With Photo</label><label><input type="radio" name="photoMode" value="without"> Without Photo</label></div><div class="photo-row"><label class="photo-pick" for="photo">📁 Choose Any Photo</label><input id="photo" type="file" accept="image/*"><img id="photoPreview" class="photo-preview" hidden></div><small class="muted">Choose any photo size or shape. The full photo is fitted into the photo frame without cropping.</small></div>
-<label>Design Template<select name="template" id="template"></select></label><label>Color Theme<select name="color" id="color"></select></label><label>Font Style<select name="font" id="font"></select></label><div class="wide"><h3>20 Design Test Prints</h3><p class="muted">Select any design to download its A4 test-print PDF before generating the customer document.</p><div id="testPrintGrid" class="test-grid"></div></div><div class="wide muted" id="chargeInfo">Payment will be checked against your valid wallet after Submit.</div><div class="wide actions"><button class="btn primary" type="submit">Pay & Generate PDF</button></div><div class="wide status" id="status" role="status"></div></form><section class="wide" id="documentHistorySection" style="margin-top:18px" hidden><h3 id="documentHistoryTitle">Document History</h3><div id="documentHistory" class="muted">Loading history…</div></section></section></main><script>
+<label>Design Template<select name="template" id="template"></select></label><label>Color Theme<select name="color" id="color"></select></label><label>Font Style<select name="font" id="font"></select></label><div class="wide"><h3>20 Design Test Prints</h3><p class="muted">Select any design to download its A4 test-print PDF before generating the customer document.</p><div id="testPrintGrid" class="test-grid"></div></div><div class="wide muted" id="chargeInfo">Payment will be checked against your valid wallet after Submit.</div><div class="wide actions"><button class="btn primary" type="submit">Pay & Generate PDF</button><a class="btn" href="index.html#services" aria-label="Back to main website services"><span aria-hidden="true">←</span> Back to Main Website</a></div><div class="wide status" id="status" role="status"></div></form><section class="wide" id="documentHistorySection" style="margin-top:18px" hidden><h3 id="documentHistoryTitle">Document History</h3><div id="documentHistory" class="muted">Loading history…</div></section></section></main><script>
 const API='https://nisar-digital-services-api.onrender.com',params=new URLSearchParams(location.search);let kind=params.get('kind')==='marriage-proposal'?'marriage-proposal':'resume',photoData='';const $=id=>document.getElementById(id);const colors=['Navy','Royal Blue','Sky Blue','Teal','Emerald','Forest Green','Olive','Burgundy','Maroon','Red','Rose','Pink','Magenta','Purple','Lavender','Violet','Orange','Amber','Gold','Charcoal'];const hex=['#173f73','#1d4ed8','#0284c7','#0f766e','#059669','#166534','#64732b','#881337','#7f1d1d','#dc2626','#e11d48','#db2777','#c026d3','#7e22ce','#8b5cf6','#6d28d9','#ea580c','#d97706','#b7791f','#374151'];for(let i=1;i<=20;i++)$('template').add(new Option('Design '+String(i).padStart(2,'0'),i));colors.forEach((c,i)=>$('color').add(new Option(c,c.toLowerCase())));const fontOptions=[['Georgia','Georgia,serif'],['Arial','Arial,sans-serif'],['Times New Roman','Times New Roman,serif'],['Cambria','Cambria,serif'],['Garamond','Garamond,serif'],['Trebuchet MS','Trebuchet MS,sans-serif'],['Verdana','Verdana,sans-serif'],['Tahoma','Tahoma,sans-serif'],['Calibri','Calibri,sans-serif'],['Palatino Linotype','Palatino Linotype,serif'],['Book Antiqua','Book Antiqua,serif'],['Century Gothic','Century Gothic,sans-serif'],['Lucida Sans','Lucida Sans Unicode,sans-serif'],['Courier New','Courier New,monospace'],['Franklin Gothic','Franklin Gothic Medium,sans-serif'],['Gill Sans','Gill Sans,sans-serif'],['Impact','Impact,sans-serif'],['Segoe UI','Segoe UI,sans-serif'],['Constantia','Constantia,serif'],['Baskerville','Baskerville,serif']];fontOptions.forEach((f,i)=>$('font').add(new Option('Font '+String(i+1).padStart(2,'0')+' – '+f[0],f[1])));function setKind(){const marriage=kind==='marriage-proposal';$('pageTitle').textContent=marriage?'Marriage Proposal Profile':'Create Professional Resume';$('resumeFields').hidden=marriage;$('marriageFields').hidden=!marriage;const gender=$('docGender');gender.disabled=false;gender.replaceChildren(new Option('Select gender',''),new Option('Male','Male'),new Option('Female','Female'),new Option('Transgender','Transgender'));if(marriage)gender.value='Male';}setKind();
 const occupationOptions=['Select occupation','Student','Farmer / Agriculture','Agricultural Labourer','Driver','Auto / Taxi Driver','Truck / Bus Driver','Government Employee','Private Employee','Teacher / Lecturer','Doctor / Medical Professional','Nurse / Healthcare Worker','Engineer','Software / IT Professional','Business Owner','Self-employed','Shopkeeper / Retailer','Electrician','Plumber','Carpenter','Mason / Construction Worker','Daily Wage Worker','Factory / Industrial Worker','Mechanic','Tailor','Beautician / Salon Worker','Cook / Chef','Hotel / Hospitality Worker','Security Guard','Police / Defence','Lawyer','Accountant','Office Assistant','Data Entry Operator','Digital Services / CSC Operator','Homemaker','Unemployed','Retired','Other'];function fillOccupation(id){const el=$(id);if(!el)return;occupationOptions.forEach((v,i)=>el.add(new Option(v,i?v:'',!i,!i)));}fillOccupation('resumeOccupation');fillOccupation('marriageOccupation');document.querySelectorAll('[name=photoMode]').forEach(x=>x.onchange=()=>{const on=document.querySelector('[name=photoMode]:checked').value==='with';$('photo').disabled=!on;if(!on){photoData='';$('photoPreview').hidden=true;$('photo').value='';}});async function makePassportPhoto(file){
  if(!file||!file.type||!file.type.startsWith('image/'))throw Error('Please choose an image file from your Gallery.');
@@ -75,6 +75,13 @@ function makePdfMarkup(data){
  const photo=data.photoIncluded&&data.photoData?`<img class="ref-photo" src="${data.photoData}" alt="Applicant photo">`:`<div class="ref-photo-placeholder">PHOTO</div>`;
  const fullName=escape(data.fullName||'Applicant');
  const ref=escape(data.reference||'');
+ const applicantGender=String(d.gender||'').trim().toLowerCase();
+ const isFemaleApplicant=applicantGender==='female';
+ const applicantRole=isFemaleApplicant?'Bride':'Groom';
+ const partnerRole=isFemaleApplicant?'Groom':'Bride';
+ const partnerSearch=isFemaleApplicant?'Groom Search Proposal':'Bride Search Proposal';
+ const partnerPreferenceTitle=isFemaleApplicant?'Groom Preferences':'Bride Preferences';
+ const partnerSearchSentence=isFemaleApplicant?'I am looking for a suitable life partner (groom) for my marriage.':'I am looking for a suitable life partner (bride) for my marriage.';
  if(!mar){
   const education=[...val('qualificationLevels').split(',').map(x=>x.trim()).filter(Boolean),...val('education').split(/\r?\n/).map(x=>x.trim()).filter(Boolean)];
   const eduHtml=education.length?education.map(x=>`<div class="ref-edu">${escLines(x)}</div>`).join(''):'<div class="ref-edu">Not provided</div>';
@@ -86,13 +93,13 @@ function makePdfMarkup(data){
  }
  return `<article class="ref-a4 ref-marriage ${designClass}" style="${designVars}">
   <div class="ref-marriage-frame">
-   <header class="ref-marriage-head"><div class="ref-flower">❀</div><div class="ref-rings">♕</div><h1>Marriage Proposal Letter</h1><h2>Bride Search Proposal</h2><div class="ref-flower right">❀</div></header>
+   <header class="ref-marriage-head"><div class="ref-flower">❀</div><div class="ref-rings">♕</div><h1>Marriage Proposal Letter</h1><h2>${partnerSearch}</h2><div class="ref-flower right">❀</div></header>
    <section class="ref-from"><b>From,</b><br><strong>${fullName}</strong><br>${val('mobile')?'Contact : '+escape(val('mobile'))+'<br>':''}${val('email')?'Email : '+escape(val('email'))+'<br>':''}${val('address')?'Address : '+escape(val('address'))+'<br>':''}${val('state')?escape(val('state')):''}</section>
-   <div class="ref-subject"><b>Subject :</b> Marriage Proposal – Groom Details &amp; Bride Search</div>
-   <p class="ref-intro"><b>Respected Sir / Madam,</b><br>I am looking for a suitable life partner for my marriage. My personal and family details are given below for your kind consideration. If you have a suitable match with similar background and values, please contact me.</p>
-   <h2 class="ref-ornate-title">Groom Details</h2>
+   <div class="ref-subject"><b>Subject :</b> Marriage Proposal – ${applicantRole} Details &amp; ${partnerRole} Search</div>
+   <p class="ref-intro"><b>Respected Sir / Madam,</b><br>${partnerSearchSentence} My personal and family details are given below for your kind consideration. If you have a suitable match with similar background and values, please contact me.</p>
+   <h2 class="ref-ornate-title">${applicantRole} Details</h2>
    <div class="ref-groom"><div class="ref-photo-wrap">${photo}</div><div class="ref-groom-data">${['fullName','fatherName','dob','gender','occupationType','occupation','maritalStatus','religion','caste','subCaste','state','district','city','address'].map(item).join('')}</div></div>
-   <div class="ref-marriage-columns">${listCard('Family Details',['fatherName','motherName','familyType','nativePlace','familyValues','family','guardian'],'ref-family')}${listCard('Bride Preferences',['partnerAge','partnerEducation','partnerReligion','partnerCaste','partnerLocation','partnerPreference','partnerOther'],'ref-bride')}</div>
+   <div class="ref-marriage-columns">${listCard('Family Details',['fatherName','motherName','familyType','nativePlace','familyValues','family','guardian'],'ref-family')}${listCard(partnerPreferenceTitle,['partnerAge','partnerEducation','partnerReligion','partnerCaste','partnerLocation','partnerPreference','partnerOther'],isFemaleApplicant?'ref-groom':'ref-bride')}</div>
    <h2 class="ref-ornate-title">♡ My Commitment</h2><p class="ref-commitment">${val('about')?escLines(val('about')):'I am looking for a life partner who can build a happy and respectful family life together with mutual understanding, trust and support.'}</p>
    <p class="ref-close">If you have a suitable match, please contact me at the details mentioned above. I will be happy to discuss further with you and your family.</p>
    <div class="ref-marriage-sign"><span>Date: __________________<br>Place: __________________</span><strong>Yours Sincerely,<br>${fullName}</strong></div>
@@ -195,74 +202,57 @@ const printStyle=`<style>
 .ref-marriage-sign strong{text-align:right}
 </style>`;document.head.insertAdjacentHTML('beforeend',printStyle);
 async function downloadPdfElement(element,filename){
- let stage=null;
+ let stage=null,clone=null;
  try{
-  const started=Date.now();
-  while(!window.html2pdf && Date.now()-started<20000){
-   await new Promise(resolve=>setTimeout(resolve,150));
+  const loadStarted=Date.now();
+  while(!window.html2pdf && Date.now()-loadStarted<15000){
+   await new Promise(resolve=>setTimeout(resolve,100));
   }
-  if(typeof window.html2pdf!=='function')throw new Error('PDF engine did not load. Refresh the page and try again.');
+  if(!window.html2pdf)throw new Error('PDF engine could not load. Check the internet connection and retry.');
   stage=document.createElement('div');
-  stage.style.cssText='position:fixed;left:0;top:0;width:794px;min-height:1122px;background:#fff;margin:0;padding:0;pointer-events:none;z-index:2147483647;';
-  const clone=element.cloneNode(true);
-  clone.style.cssText+=';display:block;position:relative;left:0;top:0;width:794px;min-width:794px;max-width:794px;height:auto;min-height:1122px;max-height:none;overflow:visible;margin:0 auto;transform:none;box-sizing:border-box;background:#fff;';
+  stage.style.cssText='position:fixed;left:0;top:0;width:794px;height:1122px;overflow:hidden;background:#fff;z-index:2147483647;pointer-events:none;margin:0;padding:0;';
+  clone=element.cloneNode(true);
+  clone.style.cssText+=';display:block;position:absolute;left:0;top:0;width:794px;min-width:794px;max-width:794px;height:auto;min-height:1122px;max-height:none;overflow:visible;margin:0;transform:none;box-sizing:border-box;background:#fff;';
   stage.appendChild(clone);
   document.body.appendChild(stage);
-  const imageJobs=[...clone.querySelectorAll('img')].map(img=>new Promise(resolve=>{
-   if(img.complete){resolve();return;}
-   const done=()=>resolve();
-   img.addEventListener('load',done,{once:true});
-   img.addEventListener('error',done,{once:true});
-   setTimeout(done,5000);
+  await Promise.all([...clone.querySelectorAll('img')].map(async img=>{
+   if(img.complete&&img.naturalWidth>0)return;
+   if(img.decode){try{await img.decode();}catch(e){}}
+   else await new Promise(resolve=>{img.onload=resolve;img.onerror=resolve;});
   }));
-  await Promise.race([
-   Promise.all(imageJobs),
-   new Promise(resolve=>setTimeout(resolve,6000))
-  ]);
-  if(document.fonts&&document.fonts.ready){
-   await Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,3000))]);
-  }
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-  const width=Math.max(794,clone.scrollWidth,clone.getBoundingClientRect().width);
-  const height=Math.max(1122,clone.scrollHeight,clone.getBoundingClientRect().height);
-  clone.style.width='794px';
-  clone.style.minHeight='1122px';
-  const options={
-   margin:0,
-   filename:filename,
-   image:{type:'jpeg',quality:0.98},
-   html2canvas:{
-    scale:2,
-    useCORS:true,
-    allowTaint:false,
-    backgroundColor:'#ffffff',
-    x:0,
-    y:0,
-    width:width,
-    height:height,
-    windowWidth:794,
-    windowHeight:1122,
-    scrollX:0,
-    scrollY:0,
-    logging:false
-   },
+  const root=clone.getBoundingClientRect();
+  let left=0,top=0,right=Math.max(root.width,clone.scrollWidth,794),bottom=Math.max(root.height,clone.scrollHeight,1122);
+  for(const node of clone.querySelectorAll('*')){
+   const r=node.getBoundingClientRect();
+   if(r.width&&r.height){
+    left=Math.min(left,r.left-root.left);
+    top=Math.min(top,r.top-root.top);
+    right=Math.max(right,r.right-root.left);
+    bottom=Math.max(bottom,r.bottom-root.top);
+   }
+  }
+  const naturalWidth=Math.max(794,right-left),naturalHeight=Math.max(1122,bottom-top);
+  const scale=Math.min(1,794/naturalWidth,1122/naturalHeight);
+  const renderedWidth=naturalWidth*scale,renderedHeight=naturalHeight*scale;
+  clone.style.left=Math.max(0,(794-renderedWidth)/2)+'px';
+  clone.style.top=Math.max(0,(1122-renderedHeight)/2)+'px';
+  clone.style.transformOrigin='top left';
+  clone.style.transform='translate('+(-left)+'px,'+(-top)+'px) scale('+scale+')';
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  await window.html2pdf().set({
+   margin:0,filename:filename,
+   image:{type:'jpeg',quality:.98},
+   html2canvas:{scale:2,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',width:794,height:1122,windowWidth:794,windowHeight:1122,scrollX:0,scrollY:0,logging:false,removeContainer:true},
    jsPDF:{unit:'mm',format:'a4',orientation:'portrait',compress:true},
-   pagebreak:{mode:['css','legacy']}
-  };
-  const job=window.html2pdf().set(options).from(clone).save();
-  await Promise.race([
-   job,
-   new Promise((_,reject)=>setTimeout(()=>reject(new Error('PDF creation took too long. Please refresh and try Download PDF again.')),45000))
-  ]);
+   pagebreak:{mode:[]}
+  }).from(stage).save();
  }catch(err){
   console.error('PDF generation error:',err);
-  $('status').textContent=err&&err.message?err.message:'PDF download failed. Please retry.';
+  $('status').textContent=err.message||'PDF download failed. Please retry.';
   throw err;
- }finally{
-  if(stage&&stage.parentNode)stage.remove();
- }
-}
-async function downloadCurrentPdf(){
+ }finally{if(stage&&stage.parentNode)stage.remove();}
+}async function downloadCurrentPdf(){
  if(!currentPdfElement)throw Error('PDF content is not ready.');
  $('status').textContent='Preparing PDF download…';
  const base=currentPdfName.replace(/\.pdf$/i,'');

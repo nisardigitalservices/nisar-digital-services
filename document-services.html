@@ -215,10 +215,7 @@ async function downloadPdfElement(element,filename,downloadWindow=null){
    img.addEventListener('error',done,{once:true});
    setTimeout(done,5000);
   }));
-  await Promise.race([
-   Promise.all(imageJobs),
-   new Promise(resolve=>setTimeout(resolve,6000))
-  ]);
+  await Promise.race([Promise.all(imageJobs),new Promise(resolve=>setTimeout(resolve,6000))]);
   if(document.fonts&&document.fonts.ready){
    await Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,3000))]);
   }
@@ -229,46 +226,46 @@ async function downloadPdfElement(element,filename,downloadWindow=null){
   clone.style.minHeight='1122px';
   const options={
    margin:0,
-   filename:filename,
    image:{type:'jpeg',quality:0.98},
-   html2canvas:{
-    scale:2,
-    useCORS:true,
-    allowTaint:false,
-    backgroundColor:'#ffffff',
-    x:0,
-    y:0,
-    width:width,
-    height:height,
-    windowWidth:794,
-    windowHeight:1122,
-    scrollX:0,
-    scrollY:0,
-    logging:false
-   },
+   html2canvas:{scale:2,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',
+    x:0,y:0,width:width,height:height,windowWidth:794,windowHeight:1122,
+    scrollX:0,scrollY:0,logging:false},
    jsPDF:{unit:'mm',format:'a4',orientation:'portrait',compress:true},
    pagebreak:{mode:['css','legacy']}
   };
+  // Build the PDF as a Blob first; do not use html2pdf.save(), which can
+  // lose the browser's download gesture after the asynchronous render.
   const pdf=await Promise.race([
    window.html2pdf().set(options).from(clone).toPdf().get('pdf'),
-   new Promise((_,reject)=>setTimeout(()=>reject(new Error('PDF creation took too long. Please retry once.')),45000))
+   new Promise((_,reject)=>setTimeout(()=>reject(new Error('PDF creation timed out. Please try Download PDF again.')),60000))
   ]);
   const blob=pdf.output('blob');
-  if(!blob||!blob.size)throw new Error('The PDF was created empty. Please retry.');
+  if(!blob||!blob.size)throw new Error('PDF generation returned an empty file. Please try again.');
   const blobUrl=URL.createObjectURL(blob);
-  const targetWindow=(downloadWindow&&!downloadWindow.closed)?downloadWindow:window;
-  const targetDocument=targetWindow.document;
-  targetDocument.open();
-  targetDocument.write('<!doctype html><html><head><meta charset="utf-8"><title>PDF download</title></head><body style="font:16px Arial,sans-serif;padding:24px"><p>Your PDF is ready.</p></body></html>');
-  targetDocument.close();
-  const link=targetDocument.createElement('a');
+  const target=(downloadWindow&&!downloadWindow.closed)?downloadWindow:window;
+  const doc=target.document;
+  if(target!==window){
+   doc.open();
+   doc.write('<!doctype html><html><head><meta charset="utf-8"><title>PDF download</title></head><body style="font:16px Arial,sans-serif;padding:24px"><p>Preparing your PDF download…</p></body></html>');
+   doc.close();
+  }
+  const link=doc.createElement('a');
   link.href=blobUrl;
   link.download=filename;
-  link.textContent='Download PDF';
-  link.style.cssText='display:inline-block;margin:12px 0;padding:12px 18px;background:#174477;color:#fff;border-radius:8px;text-decoration:none;font-weight:700';
-  targetDocument.body.appendChild(link);
+  link.style.cssText='position:fixed;left:-10000px;top:0';
+  doc.body.appendChild(link);
   link.click();
-  setTimeout(()=>URL.revokeObjectURL(blobUrl),120000);
+  link.remove();
+  if(target!==window){
+   const note=doc.createElement('p');
+   note.textContent='If the download did not start automatically, tap Download PDF below.';
+   const fallback=doc.createElement('a');
+   fallback.href=blobUrl;fallback.download=filename;fallback.textContent='Download PDF';
+   fallback.style.cssText='display:inline-block;margin-top:12px;padding:12px 18px;background:#174477;color:#fff;border-radius:8px;text-decoration:none;font-weight:700';
+   doc.body.appendChild(note);doc.body.appendChild(fallback);
+  }
+  setTimeout(()=>URL.revokeObjectURL(blobUrl),180000);
+  return true;
  }catch(err){
   console.error('PDF generation error:',err);
   $('status').textContent=err&&err.message?err.message:'PDF download failed. Please retry.';
@@ -284,7 +281,7 @@ async function downloadCurrentPdf(downloadWindow=null){
  const ref=String(currentDocumentReference||'DOC').replace(/[^a-z0-9-]/gi,'');
  const uniqueName=base+'-'+(ref||'DOC')+'-'+Date.now()+'-'+(++downloadSequence)+'.pdf';
  await downloadPdfElement(currentPdfElement,uniqueName,downloadWindow);
- $('status').textContent='PDF downloaded successfully.';
+ $('status').textContent='PDF download started successfully.';
 }
 function buildTestPrints(){const grid=$('testPrintGrid');if(!grid)return;grid.innerHTML='';for(let i=1;i<=20;i++){const b=document.createElement('button');b.type='button';b.textContent='Test Print '+String(i).padStart(2,'0');b.addEventListener('click',async()=>{const details=kind==='resume'?{fatherName:'SAMPLE FATHER',mobile:'9876543210',email:'sample@example.com',dob:'25-12-2000',gender:'Male',maritalStatus:'Unmarried',nationality:'Indian',religion:'Religion',caste:'Community',subCaste:'Sub-community',state:'Andhra Pradesh',skills:'Computer Knowledge • MS Office • Communication',languages:'Telugu • Hindi • English',hobbies:'Reading • Sports',education:'Intermediate (12th) • 2024 • 70%\\nSSC (10th) • 2022 • 78%',experience:'Fresher',objective:'Motivated and responsible candidate seeking professional growth.'}:{fatherName:'SAMPLE FATHER',motherName:'SAMPLE MOTHER',mobile:'9876543210',email:'sample@example.com',dob:'25-12-2000',gender:'Male',maritalStatus:'Unmarried',nationality:'Indian',religion:'Religion',caste:'Community',subCaste:'Sub-community',state:'Andhra Pradesh',about:'Building a happy family with mutual respect, trust and support.',familyType:'Nuclear Family',family:'Simple and supportive family.',familyValues:'Respectful and family-oriented.',nativePlace:'Andhra Pradesh',occupationType:'Professional',occupation:'Graduate / Professional',partnerPreference:'Kind and family-oriented life partner.'};const data={kind,fullName:'SAMPLE APPLICANT',details,photoIncluded:false,template:i,color:$('color').value,font:$('font').value,reference:'TEST PRINT '+i};$('status').textContent='Preparing Test Print '+i+'…';const box=document.createElement('div');box.innerHTML=makePdfMarkup(data);await downloadPdfElement(box.firstElementChild,`${kind==='resume'?'Resume':'Marriage-Proposal'}-Test-Print-${String(i).padStart(2,'0')}-${Date.now()}-${++downloadSequence}.pdf`);$('status').textContent=`Test Print ${i} downloaded.`;});grid.appendChild(b);}}
 function showDocumentView(view){
@@ -339,20 +336,28 @@ async function loadDocumentHistory(){
  }catch(e){box.textContent='History could not be loaded: '+e.message;}
 }
 async function openSavedDocument(reference,edit,downloadWindow=null){try{const r=await fetch(API+'/api/document-services/'+encodeURIComponent(reference),{headers:headers(),cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.message||'Could not open document');const x=d.entry;kind=x.kind;setKind();$('docForm').elements.fullName.value=x.fullName||'';for(const [k,v] of Object.entries(x.details||{})){const el=$('docForm').elements.namedItem(k);if(el&&el.multiple&&el.options){const wanted=String(v).split(',').map(x=>x.trim());Array.from(el.options).forEach(o=>o.selected=wanted.includes(o.value));}else if(el&&'value'in el)el.value=v;}if($('docForm').elements.template)$('docForm').elements.template.value=x.template||1;if($('docForm').elements.color)$('docForm').elements.color.value=x.color||'pink';if($('docForm').elements.font)$('docForm').elements.font.value=x.details?.documentFont||fontOptions[0][1];photoData=x.photoData||'';if(photoData){$('photoPreview').src=photoData;$('photoPreview').hidden=false;$('docForm').elements.photoMode.value='with';}else{$('photoPreview').hidden=true;$('docForm').elements.photoMode.value='without';}const payload={kind:x.kind,fullName:x.fullName,details:x.details||{},photoIncluded:!!photoData,photoData:photoData,reference:x.reference,color:x.color,template:x.template,font:x.details?.documentFont||fontOptions[0][1],amount:x.amount,editUnavailable:x.editAvailable===false};if(edit){if(x.editAvailable===false)throw Error('This entry has already used its one allowed edit. A new paid entry is required.');$('status').textContent='Editing saved entry. Save changes without another charge. This edit can be used only once.';$('docForm').dataset.editReference=reference;showDocumentView('form');$('docForm').querySelector('button[type=submit]').textContent='Save Changes & Update PDF';}else{$('docForm').hidden=true;makePdf(payload);$('status').textContent='Preparing direct PDF download…';await downloadCurrentPdf(downloadWindow);if(currentPdfHolder&&currentPdfHolder.parentNode)currentPdfHolder.remove();currentPdfHolder=null;currentPdfElement=null;$('status').textContent='PDF downloaded directly from History. No payment was taken.';}}catch(e){$('status').textContent=e.message;}}
+const activePdfDownloads=new Set();
 $('documentHistory').addEventListener('click',e=>{
  const dl=e.target.closest('[data-doc-download]'),ed=e.target.closest('[data-doc-edit]');
  if(dl){
-  if(dl.disabled)return;
+  const reference=dl.dataset.docDownload;
+  if(activePdfDownloads.has(reference))return;
+  activePdfDownloads.add(reference);
   dl.disabled=true;
   const oldText=dl.textContent;
   dl.textContent='Preparing PDF…';
-  // Reserve a download tab synchronously within the user's click.
+  // Open synchronously during the actual click so browsers permit the
+  // generated file download after the PDF has finished rendering.
   const downloadWindow=window.open('about:blank','_blank');
-  openSavedDocument(dl.dataset.docDownload,false,downloadWindow).catch(err=>{
+  openSavedDocument(reference,false,downloadWindow).catch(err=>{
    if(downloadWindow&&!downloadWindow.closed)downloadWindow.close();
    console.error('History PDF download failed:',err);
-   $('status').textContent=err&&err.message?err.message:'PDF download failed. Please retry.';
-  }).finally(()=>{dl.disabled=false;dl.textContent=oldText;});
+   $('status').textContent=err&&err.message?err.message:'PDF download failed. Please try again.';
+  }).finally(()=>{
+   activePdfDownloads.delete(reference);
+   dl.disabled=false;
+   dl.textContent=oldText;
+  });
  }
  if(ed)openSavedDocument(ed.dataset.docEdit,true);
 });

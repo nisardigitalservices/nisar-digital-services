@@ -250,7 +250,13 @@ $('closePartnerRegister')?.addEventListener('click',()=>$('partnerRegisterDialog
 $('partnerRole')?.addEventListener('change',()=>{if($('partnerFee'))$('partnerFee').textContent=$('partnerRole').value==='Distributor'?'₹499':'₹299';});
 $('partnerBank')?.addEventListener('change',()=>{const bank=$('partnerBank').value,box=$('partnerQrBox'),img=$('partnerQrImage'),caption=$('partnerQrCaption');if(!bank){box.hidden=true;img.removeAttribute('src');caption.textContent='';return;}img.src=bank==='Airtel Payments Bank QR'?'airtel-qr.jpg':'paytm-qr.jpg';img.alt=bank;caption.textContent=bank;box.hidden=false;});
 $('applyForm')?.addEventListener('submit',async e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.currentTarget));data.serviceId=chosen.id;data.serviceName=chosen.name;data.category=chosen.category;data.state=data.customerState;data.officialUrl=getOfficialServiceUrl(chosen);try{const d=await request('/api/service-requests',{method:'POST',headers:{'Idempotency-Key':(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random())},body:JSON.stringify(data)});setMsg('formMessage',d.message+' Reference: '+d.reference+'. Official link: '+d.officialUrl);await loadWallet();const a=document.createElement('a');a.href=d.officialUrl;a.target='_blank';a.rel='noopener';a.textContent=d.officialLinkLabel||'Open linked portal';$('formMessage').appendChild(document.createElement('br'));$('formMessage').appendChild(a);}catch(err){setMsg('formMessage',err.message);}});
-token='';partner=null;localStorage.removeItem('nds_partner_token');sessionStorage.removeItem('nds_partner_token');showGate();showFraudAwareness();}
+const savedPartnerToken=sessionStorage.getItem('nds_partner_token')||localStorage.getItem('nds_partner_token')||'';
+if(savedPartnerToken){
+ token=savedPartnerToken;
+ try{const session=await request('/api/partner/me');showDashboard(session.partner);}
+ catch(err){token='';partner=null;sessionStorage.removeItem('nds_partner_token');localStorage.removeItem('nds_partner_token');showGate();}
+}else{token='';partner=null;showGate();}
+showFraudAwareness();}
 
 /* Main portal language UI: translates visible fixed interface copy; service records/API data are preserved. */
 const ndsLanguageCopy={

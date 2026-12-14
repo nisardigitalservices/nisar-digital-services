@@ -203,9 +203,25 @@ async function downloadPdfElement(element,filename){
   }
   if(!window.html2pdf)throw new Error('PDF engine could not load. Check the internet connection and retry.');
   stage=document.createElement('div');
-  stage.style.cssText='position:fixed;left:0;top:0;width:794px;height:1122px;overflow:hidden;background:#fff;z-index:2147483647;pointer-events:none;margin:0;padding:0;';
+  stage.setAttribute('aria-hidden','true');
+  stage.style.cssText='position:fixed;left:-10000px;top:0;width:794px;min-width:794px;max-width:794px;height:auto;min-height:1122px;overflow:visible;background:#fff;z-index:-1;pointer-events:none;margin:0;padding:0;';
   clone=element.cloneNode(true);
-  clone.style.cssText+=';display:block;position:absolute;left:0;top:0;width:794px;min-width:794px;max-width:794px;height:auto;min-height:1122px;max-height:none;overflow:visible;margin:0;transform:none;box-sizing:border-box;background:#fff;';
+  clone.style.setProperty('display','block','important');
+  clone.style.setProperty('position','relative','important');
+  clone.style.setProperty('left','0','important');
+  clone.style.setProperty('top','0','important');
+  clone.style.setProperty('width','794px','important');
+  clone.style.setProperty('min-width','794px','important');
+  clone.style.setProperty('max-width','794px','important');
+  clone.style.setProperty('height','auto','important');
+  clone.style.setProperty('min-height','1122px','important');
+  clone.style.setProperty('max-height','none','important');
+  clone.style.setProperty('overflow','visible','important');
+  clone.style.setProperty('margin','0','important');
+  clone.style.setProperty('padding','0','important');
+  clone.style.setProperty('transform','none','important');
+  clone.style.setProperty('box-sizing','border-box','important');
+  clone.style.setProperty('background','#fff','important');
   stage.appendChild(clone);
   document.body.appendChild(stage);
   await Promise.all([...clone.querySelectorAll('img')].map(async img=>{
@@ -214,38 +230,34 @@ async function downloadPdfElement(element,filename){
    else await new Promise(resolve=>{img.onload=resolve;img.onerror=resolve;});
   }));
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-  const root=clone.getBoundingClientRect();
-  let left=0,top=0,right=Math.max(root.width,clone.scrollWidth,794),bottom=Math.max(root.height,clone.scrollHeight,1122);
-  for(const node of clone.querySelectorAll('*')){
-   const r=node.getBoundingClientRect();
-   if(r.width&&r.height){
-    left=Math.min(left,r.left-root.left);
-    top=Math.min(top,r.top-root.top);
-    right=Math.max(right,r.right-root.left);
-    bottom=Math.max(bottom,r.bottom-root.top);
-   }
+  const page=clone.querySelector('.ref-a4')||clone;
+  page.style.setProperty('width','794px','important');
+  page.style.setProperty('min-width','794px','important');
+  page.style.setProperty('max-width','794px','important');
+  page.style.setProperty('margin','0 auto','important');
+  page.style.setProperty('overflow','visible','important');
+  const measuredHeight=Math.max(1122,page.scrollHeight,page.getBoundingClientRect().height);
+  const fitScale=Math.min(1,1122/measuredHeight);
+  if(fitScale<0.999){
+   page.style.setProperty('transform-origin','top left','important');
+   page.style.setProperty('transform','scale('+fitScale+')','important');
+   page.style.setProperty('margin-bottom',(-(measuredHeight*(1-fitScale)))+'px','important');
   }
-  const naturalWidth=Math.max(794,right-left),naturalHeight=Math.max(1122,bottom-top);
-  const scale=Math.min(1,794/naturalWidth,1122/naturalHeight);
-  const renderedWidth=naturalWidth*scale,renderedHeight=naturalHeight*scale;
-  clone.style.left=Math.max(0,(794-renderedWidth)/2)+'px';
-  clone.style.top=Math.max(0,(1122-renderedHeight)/2)+'px';
-  clone.style.transformOrigin='top left';
-  clone.style.transform='translate('+(-left)+'px,'+(-top)+'px) scale('+scale+')';
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   await window.html2pdf().set({
    margin:0,filename:filename,
    image:{type:'jpeg',quality:.98},
-   html2canvas:{scale:2,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',width:794,height:1122,windowWidth:794,windowHeight:1122,scrollX:0,scrollY:0,logging:false,removeContainer:true},
+   html2canvas:{scale:2,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',width:794,windowWidth:794,scrollX:0,scrollY:0,logging:false,removeContainer:true},
    jsPDF:{unit:'mm',format:'a4',orientation:'portrait',compress:true},
-   pagebreak:{mode:[]}
-  }).from(stage).save();
+   pagebreak:{mode:['css','legacy']}
+  }).from(clone).save();
  }catch(err){
   console.error('PDF generation error:',err);
   $('status').textContent=err.message||'PDF download failed. Please retry.';
   throw err;
  }finally{if(stage&&stage.parentNode)stage.remove();}
-}async function downloadCurrentPdf(){
+}
+async function downloadCurrentPdf(){
  if(!currentPdfElement)throw Error('PDF content is not ready.');
  $('status').textContent='Preparing PDF download…';
  const base=currentPdfName.replace(/\.pdf$/i,'');

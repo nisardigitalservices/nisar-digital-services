@@ -2,7 +2,7 @@ const express=require('express'),cors=require('cors'),crypto=require('crypto'),f
 const {Pool}=require('pg');
 const {notifyPartner,notifyApprovedPartners}=require('./whatsapp');
 const catalog=require('./services.json'),pvcCatalog=require('./pvc-catalog.json'),app=express();
-app.use(cors());app.use(express.json({limit:'1mb'}));
+app.use(cors());app.use(express.json({limit:'4mb'}));
 if(!process.env.DATABASE_URL) console.warn('WARNING: DATABASE_URL missing; API will not start.');
 const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_URL?{rejectUnauthorized:false}:false,max:5,idleTimeoutMillis:30000,connectionTimeoutMillis:15000});
 const defaults={partners:[],wallet:{requests:[],wallets:{},commissionBalances:{},history:[],pvcFormFeesPaid:{}},services:[],resets:[],catalog:[],emailOtps:[],pvcOrders:[],documentEntries:[],documentFeesPaid:{},announcements:[]};

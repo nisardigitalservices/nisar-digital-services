@@ -203,7 +203,7 @@ async function downloadPdfElement(element,filename){
   }
   if(typeof window.html2pdf!=='function')throw new Error('PDF engine did not load. Refresh the page and try again.');
   stage=document.createElement('div');
-  stage.style.cssText='position:fixed;left:-10000px;top:0;width:794px;min-height:1122px;background:#fff;margin:0;padding:0;pointer-events:none;';
+  stage.style.cssText='position:fixed;left:0;top:0;width:794px;min-height:1122px;background:#fff;margin:0;padding:0;pointer-events:none;z-index:2147483647;';
   const clone=element.cloneNode(true);
   clone.style.cssText+=';display:block;position:relative;left:0;top:0;width:794px;min-width:794px;max-width:794px;height:auto;min-height:1122px;max-height:none;overflow:visible;margin:0 auto;transform:none;box-sizing:border-box;background:#fff;';
   stage.appendChild(clone);
@@ -236,6 +236,8 @@ async function downloadPdfElement(element,filename){
     useCORS:true,
     allowTaint:false,
     backgroundColor:'#ffffff',
+    x:0,
+    y:0,
     width:width,
     height:height,
     windowWidth:794,

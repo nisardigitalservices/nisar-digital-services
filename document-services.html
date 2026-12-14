@@ -20,12 +20,37 @@
 <div class="wide"><h3>Photo Option</h3><div class="choices"><label><input type="radio" name="photoMode" value="with" checked> With Photo</label><label><input type="radio" name="photoMode" value="without"> Without Photo</label></div><div class="photo-row"><label class="photo-pick" for="photo">📁 Choose Any Photo</label><input id="photo" type="file" accept="image/*"><img id="photoPreview" class="photo-preview" hidden></div><small class="muted">Choose any photo size or shape. The full photo is fitted into the photo frame without cropping.</small></div>
 <label>Design Template<select name="template" id="template"></select></label><label>Color Theme<select name="color" id="color"></select></label><label>Font Style<select name="font" id="font"></select></label><div class="wide"><h3>20 Design Test Prints</h3><p class="muted">Select any design to download its A4 test-print PDF before generating the customer document.</p><div id="testPrintGrid" class="test-grid"></div></div><div class="wide muted" id="chargeInfo">Payment will be checked against your valid wallet after Submit.</div><div class="wide actions"><button class="btn primary" type="submit">Pay & Generate PDF</button><a class="btn" href="index.html#services" aria-label="Back to main website services"><span aria-hidden="true">←</span> Back to Main Website</a></div><div class="wide status" id="status" role="status"></div></form><section class="wide" id="documentHistorySection" style="margin-top:18px" hidden><h3 id="documentHistoryTitle">Document History</h3><div id="documentHistory" class="muted">Loading history…</div></section></section></main><script>
 const API='https://nisar-digital-services-api.onrender.com',params=new URLSearchParams(location.search);let kind=params.get('kind')==='marriage-proposal'?'marriage-proposal':'resume',photoData='';const $=id=>document.getElementById(id);const colors=['Navy','Royal Blue','Sky Blue','Teal','Emerald','Forest Green','Olive','Burgundy','Maroon','Red','Rose','Pink','Magenta','Purple','Lavender','Violet','Orange','Amber','Gold','Charcoal'];const hex=['#173f73','#1d4ed8','#0284c7','#0f766e','#059669','#166534','#64732b','#881337','#7f1d1d','#dc2626','#e11d48','#db2777','#c026d3','#7e22ce','#8b5cf6','#6d28d9','#ea580c','#d97706','#b7791f','#374151'];for(let i=1;i<=20;i++)$('template').add(new Option('Design '+String(i).padStart(2,'0'),i));colors.forEach((c,i)=>$('color').add(new Option(c,c.toLowerCase())));const fontOptions=[['Georgia','Georgia,serif'],['Arial','Arial,sans-serif'],['Times New Roman','Times New Roman,serif'],['Cambria','Cambria,serif'],['Garamond','Garamond,serif'],['Trebuchet MS','Trebuchet MS,sans-serif'],['Verdana','Verdana,sans-serif'],['Tahoma','Tahoma,sans-serif'],['Calibri','Calibri,sans-serif'],['Palatino Linotype','Palatino Linotype,serif'],['Book Antiqua','Book Antiqua,serif'],['Century Gothic','Century Gothic,sans-serif'],['Lucida Sans','Lucida Sans Unicode,sans-serif'],['Courier New','Courier New,monospace'],['Franklin Gothic','Franklin Gothic Medium,sans-serif'],['Gill Sans','Gill Sans,sans-serif'],['Impact','Impact,sans-serif'],['Segoe UI','Segoe UI,sans-serif'],['Constantia','Constantia,serif'],['Baskerville','Baskerville,serif']];fontOptions.forEach((f,i)=>$('font').add(new Option('Font '+String(i+1).padStart(2,'0')+' – '+f[0],f[1])));function setKind(){const marriage=kind==='marriage-proposal';$('pageTitle').textContent=marriage?'Marriage Proposal Profile':'Create Professional Resume';$('resumeFields').hidden=marriage;$('marriageFields').hidden=!marriage;const gender=$('docGender');gender.disabled=false;gender.replaceChildren(new Option('Select gender',''),new Option('Male','Male'),new Option('Female','Female'),new Option('Transgender','Transgender'));if(marriage)gender.value='Male';}setKind();
-const occupationOptions=['Select occupation','Student','Farmer / Agriculture','Agricultural Labourer','Driver','Auto / Taxi Driver','Truck / Bus Driver','Government Employee','Private Employee','Teacher / Lecturer','Doctor / Medical Professional','Nurse / Healthcare Worker','Engineer','Software / IT Professional','Business Owner','Self-employed','Shopkeeper / Retailer','Electrician','Plumber','Carpenter','Mason / Construction Worker','Daily Wage Worker','Factory / Industrial Worker','Mechanic','Tailor','Beautician / Salon Worker','Cook / Chef','Hotel / Hospitality Worker','Security Guard','Police / Defence','Lawyer','Accountant','Office Assistant','Data Entry Operator','Digital Services / CSC Operator','Homemaker','Unemployed','Retired','Other'];function fillOccupation(id){const el=$(id);if(!el)return;occupationOptions.forEach((v,i)=>el.add(new Option(v,i?v:'',!i,!i)));}fillOccupation('resumeOccupation');fillOccupation('marriageOccupation');document.querySelectorAll('[name=photoMode]').forEach(x=>x.onchange=()=>{const on=document.querySelector('[name=photoMode]:checked').value==='with';$('photo').disabled=!on;if(!on){photoData='';$('photoPreview').hidden=true;$('photo').value='';}});async function makePassportPhoto(file){if(!file||!file.type||!file.type.startsWith('image/'))throw Error('Please choose an image file from your Gallery.');if(file.size>40*1024*1024)throw Error('Please choose an image smaller than 40 MB.');let bmp;try{bmp=await createImageBitmap(file);}catch(err){throw Error('This image format is not supported by your browser. Please choose JPG, PNG or WEBP.');}const maxW=1200,maxH=1600,scale=Math.min(1,maxW/bmp.width,maxH/bmp.height),w=Math.max(1,Math.round(bmp.width*scale)),h=Math.max(1,Math.round(bmp.height*scale));const c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(bmp,0,0,w,h);bmp.close?.();let q=.88,d=c.toDataURL('image/jpeg',q);while(d.length>1650000&&q>.42){q-=.07;d=c.toDataURL('image/jpeg',q);}if(d.length>1780000)throw Error('Image could not be compressed enough. Please choose another image.');return d;}$('photo').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{$('status').textContent='Preparing photo without cropping…';photoData=await makePassportPhoto(f);$('photoPreview').src=photoData;$('photoPreview').hidden=false;$('status').textContent='Photo ready. Full image will fit without cropping.';}catch(err){photoData='';$('photoPreview').hidden=true;$('photo').value='';$('status').textContent=err.message;}};
+const occupationOptions=['Select occupation','Student','Farmer / Agriculture','Agricultural Labourer','Driver','Auto / Taxi Driver','Truck / Bus Driver','Government Employee','Private Employee','Teacher / Lecturer','Doctor / Medical Professional','Nurse / Healthcare Worker','Engineer','Software / IT Professional','Business Owner','Self-employed','Shopkeeper / Retailer','Electrician','Plumber','Carpenter','Mason / Construction Worker','Daily Wage Worker','Factory / Industrial Worker','Mechanic','Tailor','Beautician / Salon Worker','Cook / Chef','Hotel / Hospitality Worker','Security Guard','Police / Defence','Lawyer','Accountant','Office Assistant','Data Entry Operator','Digital Services / CSC Operator','Homemaker','Unemployed','Retired','Other'];function fillOccupation(id){const el=$(id);if(!el)return;occupationOptions.forEach((v,i)=>el.add(new Option(v,i?v:'',!i,!i)));}fillOccupation('resumeOccupation');fillOccupation('marriageOccupation');document.querySelectorAll('[name=photoMode]').forEach(x=>x.onchange=()=>{const on=document.querySelector('[name=photoMode]:checked').value==='with';$('photo').disabled=!on;if(!on){photoData='';$('photoPreview').hidden=true;$('photo').value='';}});async function makePassportPhoto(file){
+ if(!file||!file.type||!file.type.startsWith('image/'))throw Error('Please choose an image file from your Gallery.');
+ if(file.size>40*1024*1024)throw Error('Please choose an image smaller than 40 MB.');
+ let bmp;try{bmp=await createImageBitmap(file);}catch(err){throw Error('This image format is not supported by your browser. Please choose JPG, PNG or WEBP.');}
+ const maxW=1200,maxH=1600,scale=Math.min(1,maxW/bmp.width,maxH/bmp.height),w=Math.max(1,Math.round(bmp.width*scale)),h=Math.max(1,Math.round(bmp.height*scale));
+ const c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(bmp,0,0,w,h);bmp.close?.();
+ let q=.88,d=c.toDataURL('image/jpeg',q);while(d.length>1650000&&q>.42){q-=.07;d=c.toDataURL('image/jpeg',q);}
+ if(d.length>1780000)throw Error('Image could not be compressed enough. Please choose another image.');return d;
+}
+$('photo').onchange=e=>{
+ const f=e.target.files[0];
+ if(!f){photoProcessingPromise=Promise.resolve();return;}
+ photoData='';$('photoPreview').hidden=true;
+ $('status').textContent='Preparing photo without cropping…';
+ photoProcessingPromise=(async()=>{
+  try{
+   const prepared=await makePassportPhoto(f);
+   photoData=prepared;
+   $('photoPreview').src=prepared;$('photoPreview').hidden=false;
+   $('status').textContent='Photo ready. Full image will fit without cropping.';
+  }catch(err){
+   photoData='';$('photoPreview').hidden=true;$('photo').value='';
+   $('status').textContent=err.message;
+  }
+ })();
+};
 const docStates=['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Andaman and Nicobar Islands','Chandigarh','Dadra and Nagar Haveli and Daman and Diu','Delhi','Jammu and Kashmir','Ladakh','Lakshadweep','Puducherry'];
 docStates.forEach(x=>$('docState').add(new Option(x,x)));
 const docNorm=v=>String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/&/g,'and').replace(/[^a-z0-9]/g,'');let docDistrictData=null;
 $('docState').addEventListener('change',async e=>{const sel=$('docDistrict'),state=e.target.value;sel.replaceChildren(new Option(state?'Loading districts…':'Select state first',''));sel.disabled=true;if(!state)return;try{if(!docDistrictData){const r=await fetch('https://raw.githubusercontent.com/CodingMation/indian-states-districts/main/data/india_states_districts.min.json',{cache:'force-cache'});if(!r.ok)throw Error('District data unavailable');docDistrictData=await r.json();}const aliases={andamanandnicobarislands:['andamanandnicobar','andamanandnicobarislands'],dadraandnagarhavelianddamananddiu:['dadranagarhaveli','dadranagarhavelianddamananddiu'],delhi:['nctofdelhi','delhi'],jammuandkashmir:['jammuandkashmir','jandk'],puducherry:['pondicherry','puducherry']},keys=[docNorm(state),...(aliases[docNorm(state)]||[])];let found=[];const getName=o=>typeof o==='string'?o:(o&&typeof o==='object'?(o.name||o.state||o.stateName||o.district||o.districtName||o.en||o.english||''):'');const getList=o=>{if(!o||typeof o!=='object')return null;for(const k of ['districts','district','children','items','data'])if(Array.isArray(o[k]))return o[k];return null;};const visit=node=>{if(!node)return;if(Array.isArray(node)){node.forEach(visit);return;}if(typeof node!=='object')return;const nm=docNorm(node.name||node.state||node.stateName||node.state_name||''),list=getList(node);if(keys.includes(nm)&&list){found=list.map(getName).filter(Boolean);return;}Object.values(node).forEach(v=>{if(v&&typeof v==='object')visit(v);});};visit(docDistrictData);if(!found.length&&Array.isArray(docDistrictData))found=docDistrictData.filter(x=>keys.includes(docNorm(x.state||x.stateName||x.state_name||x.parent?.name))).map(getName).filter(Boolean);found=[...new Set(found)].sort((a,b)=>a.localeCompare(b,'en'));sel.replaceChildren(new Option(found.length?'Select district':'District list unavailable',''));found.forEach(x=>sel.add(new Option(x,x)));sel.disabled=!found.length;}catch(err){sel.replaceChildren(new Option('Could not load districts — retry',''));sel.disabled=true;}});
-function escape(v){return String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function headers(){const t=sessionStorage.getItem('nds_partner_token')||'';return {'Content-Type':'application/json',...(t?{Authorization:'Bearer '+t}:{})}}let currentPdfElement=null,currentPdfName='NISAR-Document.pdf',currentDocumentReference='';
+function escape(v){return String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function headers(){const t=sessionStorage.getItem('nds_partner_token')||'';return {'Content-Type':'application/json',...(t?{Authorization:'Bearer '+t}:{})}}let currentPdfElement=null,currentPdfHolder=null,currentPdfName='NISAR-Document.pdf',currentDocumentReference='',downloadSequence=0,photoProcessingPromise=Promise.resolve();
 
 function makePdfMarkup(data){
  const d=data.details||{},mar=data.kind==='marriage-proposal';
@@ -64,8 +89,11 @@ function makePdfMarkup(data){
 }
 function makePdf(data){
  const isMarriage=data.kind==='marriage-proposal',html=makePdfMarkup(data);
- if(currentPdfElement&&currentPdfElement.parentNode)currentPdfElement.parentNode.removeChild(currentPdfElement);
- const holder=document.createElement('div');holder.style.cssText='position:fixed;left:0;top:0;width:794px;pointer-events:none;visibility:hidden;';holder.innerHTML=html;document.body.appendChild(holder);currentPdfElement=holder.firstElementChild;currentDocumentReference=data.reference||'';
+ if(currentPdfHolder&&currentPdfHolder.parentNode)currentPdfHolder.remove();
+ const holder=document.createElement('div');
+ holder.style.cssText='position:fixed;left:0;top:0;width:794px;pointer-events:none;opacity:0;z-index:-1;';
+ holder.innerHTML=html;document.body.appendChild(holder);
+ currentPdfHolder=holder;currentPdfElement=holder.firstElementChild;currentDocumentReference=data.reference||'';
  currentPdfName=(isMarriage?'Marriage-Proposal-':'Resume-')+String(data.fullName||'Document').replace(/[^a-z0-9-_]/gi,'-')+'.pdf';
  $('docForm').hidden=true;
 }
@@ -87,7 +115,7 @@ const printStyle=`<style>
 .ref-photo-wrap{height:174px;display:flex;align-items:center;justify-content:center;margin:0 0 9px}
 .ref-photo{display:block;width:150px;height:165px;max-width:100%;max-height:100%;object-fit:contain;background:#fff;border:4px double #d5a52b;border-radius:14px}
 .ref-photo-placeholder{width:150px;height:165px;border:2px dashed #d5a52b;display:flex;align-items:center;justify-content:center;color:#789}
-.ref-card{border:1px solid #c7d8e9;border-radius:12px;background:linear-gradient(135deg,#fff,#edf6ff);padding:7px 8px;margin:0 0 8px;min-width:0;overflow:hidden}
+.ref-card{border:1px solid #c7d8e9;border-radius:12px;background:linear-gradient(135deg,#fff,#edf6ff);padding:7px 8px;margin:0 0 8px;min-width:0;overflow:visible;overflow-wrap:anywhere;word-break:break-word}
 .ref-card h3{font-size:14px;line-height:1.15;margin:-1px -1px 5px;padding:7px 8px;color:#fff;background:linear-gradient(100deg,#003d7d,#0781cf);border-radius:7px}
 .ref-row{display:grid;grid-template-columns:minmax(0,40%) minmax(0,60%);gap:5px;padding:4px 2px;border-bottom:1px solid #d9e2eb;font-size:9px;line-height:1.2;min-width:0;overflow-wrap:anywhere;word-break:break-word}
 .ref-row:last-child{border-bottom:0}
@@ -118,8 +146,8 @@ const printStyle=`<style>
 .ref-groom .ref-photo,.ref-groom .ref-photo-placeholder{width:175px;height:185px}
 .ref-groom-data{border:1px solid #d5b77b;border-radius:12px;padding:5px 8px;background:#fffaf6;min-width:0;overflow:visible;overflow-wrap:anywhere}
 .ref-groom-data .ref-row{grid-template-columns:minmax(0,31%) minmax(0,69%);font-size:9px;padding:4px 2px}
-.ref-marriage-columns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;min-width:0}
-.ref-marriage-columns .ref-card{border:2px solid #d7b45c;background:#fffdf8;padding:6px}
+.ref-marriage-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px;min-width:0}
+.ref-marriage-columns .ref-card{border:2px solid #d7b45c;background:#fffdf8;padding:6px;min-width:0;overflow:visible;overflow-wrap:anywhere;word-break:break-word}
 .ref-marriage-columns .ref-card h3{text-align:center;border:2px double #e2bd57}
 .ref-family h3{background:linear-gradient(90deg,#7d1459,#b72d73)}
 .ref-bride h3{background:linear-gradient(90deg,#145b35,#258b52)}
@@ -130,9 +158,13 @@ const printStyle=`<style>
 .ref-marriage-sign strong{text-align:right}
 </style>`;document.head.insertAdjacentHTML('beforeend',printStyle);
 async function downloadPdfElement(element,filename){
- if(!window.html2pdf){$('status').textContent='PDF library is loading. Please wait.';return;}
  let stage=null,clone=null;
  try{
+  const loadStarted=Date.now();
+  while(!window.html2pdf && Date.now()-loadStarted<15000){
+   await new Promise(resolve=>setTimeout(resolve,100));
+  }
+  if(!window.html2pdf)throw new Error('PDF engine could not load. Check the internet connection and retry.');
   stage=document.createElement('div');
   stage.style.cssText='position:fixed;left:0;top:0;width:794px;height:1122px;overflow:hidden;background:#fff;z-index:2147483647;pointer-events:none;margin:0;padding:0;';
   clone=element.cloneNode(true);
@@ -146,32 +178,46 @@ async function downloadPdfElement(element,filename){
   }));
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   const root=clone.getBoundingClientRect();
-  let right=Math.max(root.width,clone.scrollWidth),bottom=Math.max(root.height,clone.scrollHeight);
+  let left=0,top=0,right=Math.max(root.width,clone.scrollWidth,794),bottom=Math.max(root.height,clone.scrollHeight,1122);
   for(const node of clone.querySelectorAll('*')){
    const r=node.getBoundingClientRect();
    if(r.width&&r.height){
+    left=Math.min(left,r.left-root.left);
+    top=Math.min(top,r.top-root.top);
     right=Math.max(right,r.right-root.left);
     bottom=Math.max(bottom,r.bottom-root.top);
    }
   }
-  const scale=Math.min(1,794/Math.max(1,right),1122/Math.max(1,bottom));
+  const naturalWidth=Math.max(794,right-left),naturalHeight=Math.max(1122,bottom-top);
+  const scale=Math.min(1,794/naturalWidth,1122/naturalHeight);
+  const renderedWidth=naturalWidth*scale,renderedHeight=naturalHeight*scale;
+  clone.style.left=Math.max(0,(794-renderedWidth)/2)+'px';
+  clone.style.top=Math.max(0,(1122-renderedHeight)/2)+'px';
   clone.style.transformOrigin='top left';
-  clone.style.transform='scale('+scale+')';
+  clone.style.transform='translate('+(-left)+'px,'+(-top)+'px) scale('+scale+')';
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   await window.html2pdf().set({
    margin:0,filename:filename,
    image:{type:'jpeg',quality:.98},
-   html2canvas:{scale:2,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',width:794,height:1122,windowWidth:794,windowHeight:1122,scrollX:0,scrollY:0,logging:false},
+   html2canvas:{scale:2,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',width:794,height:1122,windowWidth:794,windowHeight:1122,scrollX:0,scrollY:0,logging:false,removeContainer:true},
    jsPDF:{unit:'mm',format:'a4',orientation:'portrait',compress:true},
    pagebreak:{mode:[]}
   }).from(stage).save();
  }catch(err){
   console.error('PDF generation error:',err);
-  $('status').textContent='PDF download failed. Please retry; payment will not be charged again.';
+  $('status').textContent=err.message||'PDF download failed. Please retry.';
   throw err;
  }finally{if(stage&&stage.parentNode)stage.remove();}
-}async function downloadCurrentPdf(){if(!currentPdfElement)throw Error('PDF content is not ready.');$('status').textContent='Preparing PDF download…';await downloadPdfElement(currentPdfElement,currentPdfName);$('status').textContent='A4 PDF downloaded.';}
-function buildTestPrints(){const grid=$('testPrintGrid');if(!grid)return;grid.innerHTML='';for(let i=1;i<=20;i++){const b=document.createElement('button');b.type='button';b.textContent='Test Print '+String(i).padStart(2,'0');b.addEventListener('click',async()=>{const details=kind==='resume'?{fatherName:'SAMPLE FATHER',mobile:'9876543210',email:'sample@example.com',dob:'25-12-2000',gender:'Male',maritalStatus:'Unmarried',nationality:'Indian',religion:'Religion',caste:'Community',subCaste:'Sub-community',state:'Andhra Pradesh',skills:'Computer Knowledge • MS Office • Communication',languages:'Telugu • Hindi • English',hobbies:'Reading • Sports',education:'Intermediate (12th) • 2024 • 70%\\nSSC (10th) • 2022 • 78%',experience:'Fresher',objective:'Motivated and responsible candidate seeking professional growth.'}:{fatherName:'SAMPLE FATHER',motherName:'SAMPLE MOTHER',mobile:'9876543210',email:'sample@example.com',dob:'25-12-2000',gender:'Male',maritalStatus:'Unmarried',nationality:'Indian',religion:'Religion',caste:'Community',subCaste:'Sub-community',state:'Andhra Pradesh',about:'Building a happy family with mutual respect, trust and support.',familyType:'Nuclear Family',family:'Simple and supportive family.',familyValues:'Respectful and family-oriented.',nativePlace:'Andhra Pradesh',occupationType:'Professional',occupation:'Graduate / Professional',partnerPreference:'Kind and family-oriented life partner.'};const data={kind,fullName:'SAMPLE APPLICANT',details,photoIncluded:false,template:i,color:$('color').value,font:$('font').value,reference:'TEST PRINT '+i};$('status').textContent='Preparing Test Print '+i+'…';const box=document.createElement('div');box.innerHTML=makePdfMarkup(data);await downloadPdfElement(box.firstElementChild,`${kind==='resume'?'Resume':'Marriage-Proposal'}-Test-Print-${String(i).padStart(2,'0')}.pdf`);$('status').textContent=`Test Print ${i} downloaded.`;});grid.appendChild(b);}}
+}async function downloadCurrentPdf(){
+ if(!currentPdfElement)throw Error('PDF content is not ready.');
+ $('status').textContent='Preparing PDF download…';
+ const base=currentPdfName.replace(/\.pdf$/i,'');
+ const ref=String(currentDocumentReference||'DOC').replace(/[^a-z0-9-]/gi,'');
+ const uniqueName=base+'-'+(ref||'DOC')+'-'+Date.now()+'-'+(++downloadSequence)+'.pdf';
+ await downloadPdfElement(currentPdfElement,uniqueName);
+ $('status').textContent='PDF downloaded successfully.';
+}
+function buildTestPrints(){const grid=$('testPrintGrid');if(!grid)return;grid.innerHTML='';for(let i=1;i<=20;i++){const b=document.createElement('button');b.type='button';b.textContent='Test Print '+String(i).padStart(2,'0');b.addEventListener('click',async()=>{const details=kind==='resume'?{fatherName:'SAMPLE FATHER',mobile:'9876543210',email:'sample@example.com',dob:'25-12-2000',gender:'Male',maritalStatus:'Unmarried',nationality:'Indian',religion:'Religion',caste:'Community',subCaste:'Sub-community',state:'Andhra Pradesh',skills:'Computer Knowledge • MS Office • Communication',languages:'Telugu • Hindi • English',hobbies:'Reading • Sports',education:'Intermediate (12th) • 2024 • 70%\\nSSC (10th) • 2022 • 78%',experience:'Fresher',objective:'Motivated and responsible candidate seeking professional growth.'}:{fatherName:'SAMPLE FATHER',motherName:'SAMPLE MOTHER',mobile:'9876543210',email:'sample@example.com',dob:'25-12-2000',gender:'Male',maritalStatus:'Unmarried',nationality:'Indian',religion:'Religion',caste:'Community',subCaste:'Sub-community',state:'Andhra Pradesh',about:'Building a happy family with mutual respect, trust and support.',familyType:'Nuclear Family',family:'Simple and supportive family.',familyValues:'Respectful and family-oriented.',nativePlace:'Andhra Pradesh',occupationType:'Professional',occupation:'Graduate / Professional',partnerPreference:'Kind and family-oriented life partner.'};const data={kind,fullName:'SAMPLE APPLICANT',details,photoIncluded:false,template:i,color:$('color').value,font:$('font').value,reference:'TEST PRINT '+i};$('status').textContent='Preparing Test Print '+i+'…';const box=document.createElement('div');box.innerHTML=makePdfMarkup(data);await downloadPdfElement(box.firstElementChild,`${kind==='resume'?'Resume':'Marriage-Proposal'}-Test-Print-${String(i).padStart(2,'0')}-${Date.now()}-${++downloadSequence}.pdf`);$('status').textContent=`Test Print ${i} downloaded.`;});grid.appendChild(b);}}
 function showDocumentView(view){
  const isHistory=view==='history';
  $('docForm').hidden=isHistory;
@@ -185,6 +231,15 @@ function showDocumentView(view){
   $('docForm').scrollIntoView({behavior:'smooth',block:'start'});
  }
 }
+document.querySelector('.doc-back')?.addEventListener('click',e=>{
+ try{
+  const previous=document.referrer?new URL(document.referrer):null;
+  if(previous&&previous.origin===location.origin&&/\/(index\.html)?$/.test(previous.pathname)){
+   e.preventDefault();
+   history.back();
+  }
+ }catch(err){console.warn('Portal back navigation fallback:',err);}
+});
 $('showDocumentForm').addEventListener('click',()=>showDocumentView('form'));
 $('showDocumentHistory').addEventListener('click',async()=>{await loadDocumentHistory();showDocumentView('history');});
 async function loadDocumentHistory(){
@@ -214,7 +269,17 @@ async function loadDocumentHistory(){
   }).join(''):'No '+label.toLowerCase()+' history yet.';
  }catch(e){box.textContent='History could not be loaded: '+e.message;}
 }
-async function openSavedDocument(reference,edit){try{const r=await fetch(API+'/api/document-services/'+encodeURIComponent(reference),{headers:headers(),cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.message||'Could not open document');const x=d.entry;kind=x.kind;setKind();$('docForm').elements.fullName.value=x.fullName||'';for(const [k,v] of Object.entries(x.details||{})){const el=$('docForm').elements.namedItem(k);if(el&&el.multiple&&el.options){const wanted=String(v).split(',').map(x=>x.trim());Array.from(el.options).forEach(o=>o.selected=wanted.includes(o.value));}else if(el&&'value'in el)el.value=v;}if($('docForm').elements.template)$('docForm').elements.template.value=x.template||1;if($('docForm').elements.color)$('docForm').elements.color.value=x.color||'pink';if($('docForm').elements.font)$('docForm').elements.font.value=x.details?.documentFont||fontOptions[0][1];photoData=x.photoData||'';if(photoData){$('photoPreview').src=photoData;$('photoPreview').hidden=false;$('docForm').elements.photoMode.value='with';}else{$('photoPreview').hidden=true;$('docForm').elements.photoMode.value='without';}const payload={kind:x.kind,fullName:x.fullName,details:x.details||{},photoIncluded:!!photoData,photoData:photoData,reference:x.reference,color:x.color,template:x.template,font:x.details?.documentFont||fontOptions[0][1],amount:x.amount,editUnavailable:x.editAvailable===false};if(edit){if(x.editAvailable===false)throw Error('This entry has already used its one allowed edit. A new paid entry is required.');$('status').textContent='Editing saved entry. Save changes without another charge. This edit can be used only once.';$('docForm').dataset.editReference=reference;showDocumentView('form');$('docForm').querySelector('button[type=submit]').textContent='Save Changes & Update PDF';}else{$('docForm').hidden=true;makePdf(payload);$('status').textContent='Preparing direct PDF download…';await downloadCurrentPdf();if(currentPdfElement&&currentPdfElement.parentNode)currentPdfElement.parentNode.removeChild(currentPdfElement);currentPdfElement=null;$('status').textContent='PDF downloaded directly from History. No payment was taken.';}}catch(e){$('status').textContent=e.message;}}
-$('documentHistory').addEventListener('click',e=>{const dl=e.target.closest('[data-doc-download]'),ed=e.target.closest('[data-doc-edit]');if(dl)openSavedDocument(dl.dataset.docDownload,false);if(ed)openSavedDocument(ed.dataset.docEdit,true);});
-$('docForm').onsubmit=async e=>{e.preventDefault();$('status').textContent='Checking valid wallet and processing payment…';const fd=new FormData(e.currentTarget),fullName=fd.get('fullName'),details={};const submitBtn=e.currentTarget.querySelector('button[type=submit]');submitBtn.disabled=true;for(const [k,v] of fd.entries())if(!['fullName','template','color','photo'].includes(k))details[k]=v;details.occupationType=fd.get(kind==='marriage-proposal'?'marriageOccupationType':'resumeOccupationType')||'';if($('qualificationLevels'))details.qualificationLevels=Array.from($('qualificationLevels').selectedOptions).map(o=>o.value).join(', ');details.documentFont=fd.get('font')||fontOptions[0][1];const withPhoto=fd.get('photoMode')==='with'&&!!photoData;if(fd.get('photoMode')==='with'&&!photoData){$('status').textContent='Please choose a photo, or select Without Photo.';submitBtn.disabled=false;return;}try{const editRef=e.currentTarget.dataset.editReference;if(editRef){const r=await fetch(API+'/api/document-services/'+encodeURIComponent(editRef),{method:'PUT',headers:headers(),body:JSON.stringify({fullName,details,photoData:withPhoto?photoData:'',template:Number(fd.get('template')),color:fd.get('color')})});const d=await r.json();if(!r.ok)throw Error(d.message||'Could not save changes');delete e.currentTarget.dataset.editReference;submitBtn.textContent='Pay & Generate PDF';$('status').textContent=d.message;submitBtn.textContent='Pay & Generate PDF';await loadDocumentHistory();showDocumentView('history');return;}let idem=sessionStorage.getItem('nds_doc_idem_'+kind);if(!idem){idem=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random());sessionStorage.setItem('nds_doc_idem_'+kind,idem);}const r=await fetch(API+'/api/document-services/submit',{method:'POST',headers:{...headers(),'Idempotency-Key':idem},body:JSON.stringify({kind,fullName,details,photoData:withPhoto?photoData:'',template:Number(fd.get('template')),color:fd.get('color'),idempotencyKey:idem})});const d=await r.json();if(!r.ok)throw Error(d.message||'Payment failed');$('status').textContent=`Payment successful. ₹${d.amount} deducted; ₹${d.commission} commission credited. Ref: ${d.reference}`;sessionStorage.removeItem('nds_doc_idem_'+kind);await loadDocumentHistory();showDocumentView('history');}catch(err){$('status').textContent=err.message;}finally{submitBtn.disabled=false;}};loadDocumentHistory();$('showDocumentForm').textContent='✍️ Create '+(kind==='resume'?'Resume':'Marriage Proposal');$('showDocumentHistory').textContent='🗂️ '+(kind==='resume'?'Resume':'Marriage Proposal')+' History';
+async function openSavedDocument(reference,edit){try{const r=await fetch(API+'/api/document-services/'+encodeURIComponent(reference),{headers:headers(),cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.message||'Could not open document');const x=d.entry;kind=x.kind;setKind();$('docForm').elements.fullName.value=x.fullName||'';for(const [k,v] of Object.entries(x.details||{})){const el=$('docForm').elements.namedItem(k);if(el&&el.multiple&&el.options){const wanted=String(v).split(',').map(x=>x.trim());Array.from(el.options).forEach(o=>o.selected=wanted.includes(o.value));}else if(el&&'value'in el)el.value=v;}if($('docForm').elements.template)$('docForm').elements.template.value=x.template||1;if($('docForm').elements.color)$('docForm').elements.color.value=x.color||'pink';if($('docForm').elements.font)$('docForm').elements.font.value=x.details?.documentFont||fontOptions[0][1];photoData=x.photoData||'';if(photoData){$('photoPreview').src=photoData;$('photoPreview').hidden=false;$('docForm').elements.photoMode.value='with';}else{$('photoPreview').hidden=true;$('docForm').elements.photoMode.value='without';}const payload={kind:x.kind,fullName:x.fullName,details:x.details||{},photoIncluded:!!photoData,photoData:photoData,reference:x.reference,color:x.color,template:x.template,font:x.details?.documentFont||fontOptions[0][1],amount:x.amount,editUnavailable:x.editAvailable===false};if(edit){if(x.editAvailable===false)throw Error('This entry has already used its one allowed edit. A new paid entry is required.');$('status').textContent='Editing saved entry. Save changes without another charge. This edit can be used only once.';$('docForm').dataset.editReference=reference;showDocumentView('form');$('docForm').querySelector('button[type=submit]').textContent='Save Changes & Update PDF';}else{$('docForm').hidden=true;makePdf(payload);$('status').textContent='Preparing direct PDF download…';await downloadCurrentPdf();if(currentPdfHolder&&currentPdfHolder.parentNode)currentPdfHolder.remove();currentPdfHolder=null;currentPdfElement=null;$('status').textContent='PDF downloaded directly from History. No payment was taken.';}}catch(e){$('status').textContent=e.message;}}
+$('documentHistory').addEventListener('click',e=>{
+ const dl=e.target.closest('[data-doc-download]'),ed=e.target.closest('[data-doc-edit]');
+ if(dl){
+  if(dl.disabled)return;
+  dl.disabled=true;
+  const oldText=dl.textContent;
+  dl.textContent='Preparing PDF…';
+  openSavedDocument(dl.dataset.docDownload,false).finally(()=>{dl.disabled=false;dl.textContent=oldText;});
+ }
+ if(ed)openSavedDocument(ed.dataset.docEdit,true);
+});
+$('docForm').onsubmit=async e=>{e.preventDefault();$('status').textContent='Checking valid wallet and processing payment…';const fd=new FormData(e.currentTarget),fullName=fd.get('fullName'),details={};const submitBtn=e.currentTarget.querySelector('button[type=submit]');submitBtn.disabled=true;for(const [k,v] of fd.entries())if(!['fullName','template','color','photo'].includes(k))details[k]=v;details.occupationType=fd.get(kind==='marriage-proposal'?'marriageOccupationType':'resumeOccupationType')||'';if($('qualificationLevels'))details.qualificationLevels=Array.from($('qualificationLevels').selectedOptions).map(o=>o.value).join(', ');details.documentFont=fd.get('font')||fontOptions[0][1];try{if(fd.get('photoMode')==='with')await photoProcessingPromise;}catch(photoErr){$('status').textContent=photoErr.message;submitBtn.disabled=false;return;}const withPhoto=fd.get('photoMode')==='with'&&!!photoData;if(fd.get('photoMode')==='with'&&!photoData){$('status').textContent='Please choose a photo, or select Without Photo.';submitBtn.disabled=false;return;}try{const editRef=e.currentTarget.dataset.editReference;if(editRef){const r=await fetch(API+'/api/document-services/'+encodeURIComponent(editRef),{method:'PUT',headers:headers(),body:JSON.stringify({fullName,details,photoData:withPhoto?photoData:'',template:Number(fd.get('template')),color:fd.get('color')})});const d=await r.json();if(!r.ok)throw Error(d.message||'Could not save changes');delete e.currentTarget.dataset.editReference;submitBtn.textContent='Pay & Generate PDF';$('status').textContent=d.message;submitBtn.textContent='Pay & Generate PDF';await loadDocumentHistory();showDocumentView('history');return;}let idem=sessionStorage.getItem('nds_doc_idem_'+kind);if(!idem){idem=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random());sessionStorage.setItem('nds_doc_idem_'+kind,idem);}const r=await fetch(API+'/api/document-services/submit',{method:'POST',headers:{...headers(),'Idempotency-Key':idem},body:JSON.stringify({kind,fullName,details,photoData:withPhoto?photoData:'',template:Number(fd.get('template')),color:fd.get('color'),idempotencyKey:idem})});const d=await r.json();if(!r.ok)throw Error(d.message||'Payment failed');$('status').textContent=`Payment successful. ₹${d.amount} deducted; ₹${d.commission} commission credited. Ref: ${d.reference}`;sessionStorage.removeItem('nds_doc_idem_'+kind);await loadDocumentHistory();showDocumentView('history');}catch(err){$('status').textContent=err.message;}finally{submitBtn.disabled=false;}};loadDocumentHistory();$('showDocumentForm').textContent='✍️ Create '+(kind==='resume'?'Resume':'Marriage Proposal');$('showDocumentHistory').textContent='🗂️ '+(kind==='resume'?'Resume':'Marriage Proposal')+' History';
 </script><script src="location-dropdowns.js?v=11"></script></body></html>

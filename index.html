@@ -1,4 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Government & Digital Services Portal — All India"><title>Government & Digital Services Portal | All India</title><link rel="stylesheet" href="style.css"><style>
+
 /* Main service dashboard refresh — partner account/backend logic is unchanged */
 :root{--portal-ink:#172b46;--portal-blue:#1458a6;--portal-cyan:#eaf5fb;--portal-line:#d9e5ef}
 body{background:#eef3f8;color:var(--portal-ink)}
@@ -43,7 +44,12 @@ body{background:#eef3f8;color:var(--portal-ink)}
 </style></head><body>
 
 <header class="top"><a class="brand" href="#"><span class="logo">N</span><span><b>GOVERNMENT & DIGITAL SERVICES</b><small>ALL INDIA DIGITAL SERVICE PORTAL</small></span></a><div class="tools"><select id="language" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="te">తెలుగు</option><option value="ur">اردو</option><option value="ml">മലയാളം</option><option value="ta">தமிழ்</option><option value="kn">ಕನ್ನಡ</option><option value="mr">मराठी</option><option value="bn">বাংলা</option><option value="pa">ਪੰਜਾਬੀ</option></select><a class="login" id="headerPartnerLogin" href="#partnerGate">Retailer / Distributor Login</a><button class="login header-logout" id="headerLogout" type="button" hidden>Logout</button></div></header>
-<main><section class="hero nds-main-hero" aria-label="NISAR Digital Services banners"><div class="nds-main-banner" aria-label="NISAR Digital Services promotional banners"><img id="ndsMainBannerSlide" src="./nds-banner-1.png" alt="NISAR Digital Services — All India digital services"></div><div id="ndsAnnouncementTicker" class="nds-announcement-ticker" hidden aria-live="polite"><div class="nds-ticker-window"><div id="ndsTickerTrack"></div></div></div></section>
+<main><section class="hero homepage-hero" aria-label="NISAR Digital Services banners">
+<div class="hero-banner-carousel" aria-label="NISAR Digital Services six promotional banners">
+<img id="homepageBannerSlide" src="./nds-banner-1.png" alt="NISAR Digital Services — All India digital services">
+</div>
+<div id="ndsAnnouncementTicker" class="nds-announcement-ticker" hidden aria-live="polite"><div class="nds-ticker-window"><div id="ndsTickerTrack"></div></div></div>
+</section>
 <section class="panel" id="partnerGate">
 <div class="heading"><div><span class="eyebrow">PARTNER ACCESS</span><h2>Retailer / Distributor Registration & Login</h2><p>Choose your ID type, submit details and payment UTR. Services unlock only after Admin approval.</p></div></div>
 <div class="partner-actions"><button class="primary" type="button" data-open-partner="Retailer">Apply for Retailer ID — ₹299</button><button class="primary" type="button" data-open-partner="Distributor">Apply for Distributor ID — ₹499</button></div>
@@ -233,11 +239,11 @@ body{background:#eef3f8;color:var(--portal-ink)}
 </dialog>
 
 <script src="app.js"></script><script src="location-dropdowns.js?v=12"></script><script src="announcements.js" defer></script><button type="button" class="agent-launcher" id="agentLauncher" aria-label="Open NISAR AI Agent" aria-controls="serviceAgent" aria-expanded="false"><img class="agent-avatar" src="nisar-ai-agent.png" alt="NISAR AI Agent"><span class="agent-launcher-label">NISAR AI Agent</span></button>\n<script>
-(()=>{
- const img=document.getElementById('ndsMainBannerSlide');
+(()=> {
+ const banner=document.getElementById('homepageBannerSlide');
  const slides=['./nds-banner-1.png','./nds-banner-2.png','./nds-banner-3.png','./nds-banner-4.png','./nds-banner-5.png','./nds-banner-6.png'];
  let index=0;
- if(img){window.setInterval(()=>{index=(index+1)%slides.length;img.src=slides[index];},3000);}
+ if(banner){window.setInterval(()=>{index=(index+1)%slides.length;banner.src=slides[index];},3000);}
 })();
 </script>
 </body></html>

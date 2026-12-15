@@ -475,9 +475,12 @@ app.put('/api/document-services/:reference',partnerAuth,async(q,s)=>{try{const b
 // Public live partner counts and verified partner feedback.
 app.get('/api/public/partner-stats',async(q,s)=>{try{
  const partners=await getPartners(),approved=(Array.isArray(partners)?partners:[]).filter(p=>String(p.status||'').toLowerCase()==='approved');
- const retailers=approved.filter(p=>String(p.role||p.partnerType||'').toLowerCase()==='retailer').length;
- const distributors=approved.filter(p=>String(p.role||p.partnerType||'').toLowerCase()==='distributor').length;
- s.set('Cache-Control','no-store');s.json({total:approved.length,retailers,distributors});
+ const liveRetailers=approved.filter(p=>String(p.role||p.partnerType||'').toLowerCase()==='retailer').length;
+ const liveDistributors=approved.filter(p=>String(p.role||p.partnerType||'').toLowerCase()==='distributor').length;
+ // User-supplied opening totals; subsequent approved registrations increase these live counters.
+ const retailers=510+Math.max(0,liveRetailers-3);
+ const distributors=520+Math.max(0,liveDistributors-8);
+ s.set('Cache-Control','no-store');s.json({total:retailers+distributors,retailers,distributors});
 }catch(e){s.status(500).json({message:'Could not load partner counts.'})}});
 app.get('/api/public/feedback',async(q,s)=>{try{
  const rows=await getState('feedback');const items=(Array.isArray(rows)?rows:[]).slice().sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))).slice(0,100);

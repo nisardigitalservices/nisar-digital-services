@@ -1,16 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Government & Digital Services Portal — All India"><title>Government & Digital Services Portal | All India</title><link rel="stylesheet" href="style.css"><style>
 /* Full-viewport fraud awareness: large image first, clear safety copy underneath */
-#fraudAwarenessDialog.fraud-awareness-dialog{width:min(900px,94vw);height:auto;max-width:900px;max-height:92vh;margin:auto;padding:0;border:0;border-radius:18px;overflow:hidden;background:#fff;color:#17243a;box-shadow:0 20px 70px rgba(0,0,0,.45)}
-#fraudAwarenessDialog.fraud-awareness-dialog::backdrop{background:rgba(5,12,25,.82)}
-#fraudAwarenessDialog .fraud-awareness-close{position:sticky;top:10px;float:right;z-index:5;margin:10px 12px -48px 0;width:40px;height:40px;border-radius:50%;font-size:26px;background:#fff;border:1px solid #8090a5;color:#17243a}
-#fraudAwarenessDialog .fraud-awareness-content{display:flex;flex-direction:column;gap:0;width:100%;height:100%;overflow-y:auto;padding:0 0 24px}
-#fraudAwarenessDialog .fraud-awareness-content>img{display:block;width:100%;height:min(48vh,520px);max-height:min(48vh,520px);width:100%;object-fit:contain;background:#101827;margin:0}
-#fraudAwarenessDialog .fraud-awareness-caption{padding:20px 28px 8px;text-align:center;font-size:clamp(19px,2.25vw,25px);font-weight:700;line-height:1.5;color:#173f73}
-#fraudAwarenessDialog .fraud-awareness-content>div{padding:12px 28px 0;font-size:18px;line-height:1.65}
-#fraudAwarenessDialog .fraud-awareness-content h2{margin:10px 0;font-size:clamp(22px,2.3vw,28px)}
-#fraudAwarenessDialog .fraud-awareness-content ul{padding-left:28px;font-size:18px;line-height:1.7}
-#fraudAwarenessDialog #acknowledgeFraudAwareness{margin-top:8px}
-@media(max-width:600px){#fraudAwarenessDialog.fraud-awareness-dialog{width:100vw;height:100dvh;max-width:100vw;max-height:100dvh;border-radius:0}#fraudAwarenessDialog .fraud-awareness-content>img{height:min(48vh,520px);max-height:min(48vh,520px)}#fraudAwarenessDialog .fraud-awareness-content>div{padding:8px 16px 0}#fraudAwarenessDialog .fraud-awareness-caption{padding:14px 16px 2px}}
 
 
 /* Main service dashboard refresh — partner account/backend logic is unchanged */
@@ -54,10 +43,25 @@ body{background:#eef3f8;color:var(--portal-ink)}
 .hero-copy{order:1;width:100%;text-align:center}.hero-copy .stats{justify-content:center}.hero-copy h1{margin:8px 0}.hero-copy p{max-width:760px;margin:8px auto}
 .hero .nds-announcement-ticker{order:2;width:min(100%,1050px);margin:10px auto 0}
 @media(max-width:700px){.hero{padding:18px 14px 20px}.heroMark{display:block;font-size:19px;padding:12px 22px;min-width:190px}.hero-copy h1{font-size:clamp(24px,7vw,34px)}.hero-copy .stats{gap:18px;flex-wrap:wrap;justify-content:center}}
+
+/* User-requested full-width six-image hero carousel */
+.nds-hero-carousel{order:0;position:relative;flex:0 0 100%;width:100%;height:clamp(180px,34vw,390px);overflow:hidden;border-radius:16px;background:#0c2e50;border:1px solid rgba(255,255,255,.28)}
+.nds-hero-carousel img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;opacity:0;transition:opacity .45s ease}
+.nds-hero-carousel img.is-active{opacity:1}
+.hero-copy{flex:1 1 100%;text-align:center}.hero-copy h1{margin:8px 0}.hero-copy .stats{justify-content:center}
+.brand small{display:none}
+@media(max-width:700px){.hero{padding:18px 14px 20px;gap:12px}.nds-hero-carousel{height:clamp(150px,48vw,260px);border-radius:12px}.hero-copy h1{font-size:clamp(24px,7vw,34px)}}
 </style></head><body>
 
-<header class="top"><a class="brand" href="#"><span class="logo">N</span><span><b>GOVERNMENT & DIGITAL SERVICES</b><small>ALL INDIA DIGITAL SERVICE PORTAL</small></span></a><div class="tools"><select id="language" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="te">తెలుగు</option><option value="ur">اردو</option><option value="ml">മലയാളം</option><option value="ta">தமிழ்</option><option value="kn">ಕನ್ನಡ</option><option value="mr">मराठी</option><option value="bn">বাংলা</option><option value="pa">ਪੰਜਾਬੀ</option></select><a class="login" id="headerPartnerLogin" href="#partnerGate">Retailer / Distributor Login</a><button class="login header-logout" id="headerLogout" type="button" hidden>Logout</button></div></header>
-<main><section class="hero"><div class="heroMark brand-heading-carousel" aria-label="NISAR Digital Services brand designs"><img id="brandHeadingSlide" src="./brand-heading-slide-1.png" alt="NISAR Digital Services design"></div><div class="hero-copy"><span class="tag">🇮🇳 ONE PORTAL • ALL INDIA</span><h1 id="heroTitle">Government & Digital Services<br><em>Apply through the Government Services Portal</em></h1><p id="heroText">A complete digital service platform for Retailers and Distributors. Access government and digital services, manage applications, track transactions and grow your business with reliable support — all from one platform.</p><div class="stats"><b>2,558 <small>Services</small></b><b>96 <small>Categories</small></b><b>36 <small>States & UTs</small></b></div></div><div id="ndsAnnouncementTicker" class="nds-announcement-ticker" hidden aria-live="polite"><div class="nds-ticker-window"><div id="ndsTickerTrack"></div></div></div></section>
+<header class="top"><a class="brand" href="#"><span class="logo">N</span><span><b>GOVERNMENT & DIGITAL SERVICES</b></span></a><div class="tools"><select id="language" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="te">తెలుగు</option><option value="ur">اردو</option><option value="ml">മലയാളം</option><option value="ta">தமிழ்</option><option value="kn">ಕನ್ನಡ</option><option value="mr">मराठी</option><option value="bn">বাংলা</option><option value="pa">ਪੰਜਾਬੀ</option></select><a class="login" id="headerPartnerLogin" href="#partnerGate">Retailer / Distributor Login</a><button class="login header-logout" id="headerLogout" type="button" hidden>Logout</button></div></header>
+<main><section class="hero"><div class="nds-hero-carousel" id="ndsHeroCarousel" aria-label="NISAR Digital Services banners">
+<img class="is-active" src="./nds-banner-1.png" alt="NISAR Digital Services banner 1">
+<img src="./nds-banner-2.png" alt="NISAR Digital Services banner 2">
+<img src="./nds-banner-3.png" alt="NISAR Digital Services banner 3">
+<img src="./nds-banner-4.png" alt="NISAR Digital Services banner 4">
+<img src="./nds-banner-5.png" alt="NISAR Digital Services banner 5">
+<img src="./nds-banner-6.png" alt="NISAR Digital Services banner 6">
+</div><div class="hero-copy"><span class="tag">🇮🇳 ONE PORTAL • ALL INDIA</span><h1 id="heroTitle">Government & Digital Services</h1><div class="stats"><b>2,558 <small>Services</small></b><b>96 <small>Categories</small></b><b>36 <small>States & UTs</small></b></div></div><div id="ndsAnnouncementTicker" class="nds-announcement-ticker" hidden aria-live="polite"><div class="nds-ticker-window"><div id="ndsTickerTrack"></div></div></div></section>
 <section class="panel" id="partnerGate">
 <div class="heading"><div><span class="eyebrow">PARTNER ACCESS</span><h2>Retailer / Distributor Registration & Login</h2><p>Choose your ID type, submit details and payment UTR. Services unlock only after Admin approval.</p></div></div>
 <div class="partner-actions"><button class="primary" type="button" data-open-partner="Retailer">Apply for Retailer ID — ₹299</button><button class="primary" type="button" data-open-partner="Distributor">Apply for Distributor ID — ₹499</button></div>
@@ -236,39 +240,4 @@ body{background:#eef3f8;color:var(--portal-ink)}
 <div class="otp-row"><button type="button" id="sendPartnerOtp">Send Email OTP</button><label>Email OTP<input id="partnerOtp" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="6-digit OTP"></label><button type="button" id="verifyPartnerOtp">Verify OTP</button><span id="partnerOtpStatus" aria-live="polite"></span></div>
 <p>Registration fee: <b id="partnerFee">₹299</b>. Email verification is required before continuing to payment.</p>
 <button class="primary" type="submit" id="partnerContinue" disabled>Verify & Continue to Payment</button>
-<p id="partnerRegisterMessage" aria-live="polite"></p></form></dialog><dialog id="homeWelcomeDialog" class="home-welcome-dialog" aria-label="Welcome to NISAR Digital Services">
-<button class="close" id="closeHomeWelcome" type="button" aria-label="Close welcome popup">×</button>
-<div class="home-welcome-slides">
-<img id="homeWelcomeSlide" src="./main-welcome-new.png" alt="Welcome to NISAR Digital Services">
-</div>
-<div class="home-welcome-dots" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
-</dialog>
-<dialog id="partnerWelcomeDialog" class="partner-welcome-dialog" aria-labelledby="partnerWelcomeTitle">
-<button class="close" id="closePartnerWelcome" type="button" aria-label="Close welcome message">×</button>
-<img class="popup-awareness-image" src="./FRAUD-AWARENESS.png" alt="NISAR Digital Services Fraud Awareness poster for Retailer and Distributor partners"><span class="eyebrow">NISAR DIGITAL SERVICES • PARTNER AREA</span>
-<h2 id="partnerWelcomeTitle">Welcome to the NISAR family!</h2>
-<p id="partnerWelcomeText">FRAUD AWARENESS – STAY ALERT, STAY SAFE. Protect your partner account and your customers. Never share your Login ID, Password, OTP or PIN, and never send payments to personal numbers. Beware of fake calls, WhatsApp messages and SMS. Use only the official NISAR DIGITAL SERVICES portal and Helpdesk.</p>
-<p class="partner-welcome-awareness">Your security is our priority. Verify every request and payment, keep customer information private, and report suspicious activity through the official Helpdesk.</p>
-<div class="welcome-pills"><span>Secure Partner Access</span><span>Service Workspace</span><span>Wallet & History</span></div>
-<button class="primary" id="continuePartnerWelcome" type="button">Continue to Dashboard</button>
-</dialog>
-
-<script src="app.js"></script><script src="location-dropdowns.js?v=12"></script><script src="announcements.js" defer></script><button type="button" class="agent-launcher" id="agentLauncher" aria-label="Open NISAR AI Agent" aria-controls="serviceAgent" aria-expanded="false"><img class="agent-avatar" src="nisar-ai-agent.png" alt="NISAR AI Agent"><span class="agent-launcher-label">NISAR AI Agent</span></button>\n<script>
-(()=> {
- const homeDialog=document.getElementById('homeWelcomeDialog');
- const homeImage=document.getElementById('homeWelcomeSlide');
- const brandImage=document.getElementById('brandHeadingSlide');
- const homeSlides=['./main-welcome-new.png','./home-popup-slide-1.png','./home-popup-slide-2.png','./home-popup-slide-3.png','./home-popup-slide-4.png','./home-popup-slide-5.png'];
- const brandSlides=['./brand-heading-slide-1.png','./brand-heading-slide-2.png','./brand-heading-slide-3.png','./brand-heading-slide-4.png','./brand-heading-slide-5.png'];
- let homeIndex=0,brandIndex=0;
- const dots=[...document.querySelectorAll('.home-welcome-dots span')];
- function showHomeSlide(){if(homeImage)homeImage.src=homeSlides[homeIndex];dots.forEach((d,i)=>d.classList.toggle('active',i===homeIndex));}
- document.getElementById('closeHomeWelcome')?.addEventListener('click',()=>homeDialog?.close());
- homeDialog?.addEventListener('click',e=>{if(e.target===homeDialog)homeDialog.close();});
- if(homeDialog){try{homeDialog.showModal();}catch{homeDialog.setAttribute('open','');}}
- showHomeSlide();
- window.setInterval(()=>{homeIndex=(homeIndex+1)%homeSlides.length;showHomeSlide();},2000);
- window.setInterval(()=>{brandIndex=(brandIndex+1)%brandSlides.length;if(brandImage)brandImage.src=brandSlides[brandIndex];},2000);
-})();
-</script>
-</body></html>
+<p id="partnerRegisterMessage" aria-live="polite"></p></form></dialog><script src="app.js"></script><script src="location-dropdowns.js?v=12"></script><script src="announcements.js" defer></script><button type="button" class="agent-launcher" id="agentLauncher" aria-label="Open NISAR AI Agent" aria-controls="serviceAgent" aria-expanded="false"><img class="agent-avatar" src="nisar-ai-agent.png" alt="NISAR AI Agent"><span class="agent-launcher-label">NISAR AI Agent</span></button>\n</body></html>

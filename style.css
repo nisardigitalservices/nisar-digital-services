@@ -368,3 +368,50 @@ body:has(#servicesPanel:not([hidden])) #dashboardSupport{display:none!important}
 \n/* Feedback display: a single ticker is used; real feedback is not repeated in a separate card list. */
 .nds-real-feedback-title,.nds-review-list{display:none!important}
 .nds-sample-note{line-height:1.55}
+
+/* NISAR homepage welcome carousel and rotating brand artwork */
+.home-welcome-dialog{width:min(920px,94vw);max-width:920px;max-height:92vh;padding:0;border:0;border-radius:18px;overflow:hidden;background:#071b36;box-shadow:0 22px 70px #0008}
+.home-welcome-dialog::backdrop{background:rgba(3,10,24,.82)}
+.home-welcome-dialog .close{position:absolute;right:10px;top:10px;z-index:3;width:40px;height:40px;border-radius:50%;font-size:27px;background:#fff;color:#14243b;border:1px solid #d8e2ef}
+.home-welcome-slides{width:100%;aspect-ratio:3/2;background:#071b36}
+.home-welcome-slides img{display:block;width:100%;height:100%;object-fit:contain}
+.home-welcome-dots{display:flex;justify-content:center;gap:8px;padding:10px;background:#071b36}
+.home-welcome-dots span{width:8px;height:8px;border-radius:50%;background:#6e829d;display:block}
+.home-welcome-dots span.active{background:#23c6db;transform:scale(1.25)}
+.heroMark.brand-heading-carousel{padding:0;overflow:hidden;width:min(360px,100%);border:1px solid #ffffff55;border-radius:18px;background:#fff;flex:0 1 360px}
+.brand-heading-carousel img{display:block;width:100%;height:auto;aspect-ratio:3/1;object-fit:cover}
+@media(max-width:640px){.home-welcome-dialog{width:96vw}.heroMark.brand-heading-carousel{width:100%;max-width:100%;flex-basis:100%}}
+
+
+/* NISAR requested full-width hero carousel — visual-only update */
+.nds-full-hero{
+ position:relative!important;display:flex!important;align-items:center!important;justify-content:center!important;
+ width:100%!important;min-height:clamp(260px,44vw,520px)!important;height:clamp(260px,44vw,520px)!important;
+ padding:0!important;overflow:hidden!important;border:3px solid #123f70!important;border-radius:20px!important;
+ box-sizing:border-box!important;background:#123f70!important;isolation:isolate;
+}
+.nds-hero-slides{position:absolute;inset:0;z-index:-1;width:100%;height:100%;overflow:hidden;background:#123f70}
+.nds-hero-slides img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+.nds-hero-welcome{position:relative;z-index:1;width:100%;padding:18px 12px;text-align:center;color:#fff;
+ text-shadow:0 2px 8px #001b36b8;pointer-events:none}
+.nds-hero-welcome>span{display:inline-block;margin-bottom:10px;font-size:clamp(11px,1.5vw,15px);font-weight:800;letter-spacing:1.2px}
+.nds-hero-welcome h1{margin:0 0 14px!important;color:#fff!important;font-size:clamp(24px,4vw,44px)!important;line-height:1.15}
+.nds-hero-welcome strong{display:inline-block;padding:10px 24px;border-radius:30px;background:linear-gradient(90deg,#ec3294,#f05eae);
+ color:#fff;font-size:clamp(15px,2vw,21px);font-weight:900;box-shadow:0 4px 18px #001b3655}
+.nds-full-hero #ndsAnnouncementTicker{position:absolute;bottom:12px;left:12px;right:12px}
+@media(max-width:650px){.nds-full-hero{min-height:300px!important;height:58vw!important;max-height:390px!important;border-radius:16px!important}
+ .nds-hero-welcome h1{font-size:clamp(21px,6vw,30px)!important}}
+/* Logged-out partner welcome popup: show complete rotating artwork, no extra description */
+.partner-welcome-dialog{width:min(96vw,1120px)!important;max-width:96vw!important;max-height:94vh!important;padding:12px!important;overflow:hidden!important}
+.partner-welcome-slides{width:100%;height:min(76vh,760px);display:flex;align-items:center;justify-content:center;background:#123f70;border-radius:12px;overflow:hidden}
+.partner-welcome-slides .partner-welcome-image{display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;margin:0;border-radius:0}
+.partner-welcome-dialog>.eyebrow,.partner-welcome-dialog>#partnerWelcomeTitle,.partner-welcome-dialog>#partnerWelcomeText,
+.partner-welcome-dialog>.partner-welcome-awareness,.partner-welcome-dialog>.welcome-pills{display:none!important}
+.partner-welcome-dialog #continuePartnerWelcome{margin:10px auto 0;min-height:42px}
+@media(max-width:600px){.partner-welcome-dialog{width:96vw!important;max-width:96vw!important;padding:8px!important}
+ .partner-welcome-slides{height:min(72vh,680px)}}
+
+.partner-welcome-slides{position:relative!important}
+.partner-welcome-overlay{position:absolute;left:5%;right:5%;bottom:5%;z-index:2;text-align:center;
+ display:block;padding:9px 12px;border-radius:24px;background:linear-gradient(90deg,#ec3294,#f05eae);
+ color:#fff;font-size:clamp(14px,2.3vw,22px);font-weight:900;text-shadow:0 1px 4px #6d1746}

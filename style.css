@@ -293,3 +293,25 @@ body{background:var(--nds-bg)}
 @media(max-width:650px){.pvc-entry-card,.pvc-heading{align-items:flex-start;flex-direction:column}.pvc-workspace{padding:16px}.pvc-form{grid-template-columns:1fr}.pvc-dialog{padding:24px 18px}.pvc-price-strip{gap:4px}.pvc-price-strip>*{padding:4px}}
 /* NISAR pink announcement ticker */
 .nds-announcement-ticker{display:flex;align-items:center;gap:12px;margin:12px 0;padding:12px 18px;width:100%;max-width:none;flex:0 0 100%;border-radius:15px;color:#fff;background:linear-gradient(100deg,#ec4899,#db2777,#f472b6);box-shadow:0 9px 24px #db277733;overflow:hidden}.nds-announcement-ticker[hidden],.nds-announcement-popup[hidden]{display:none}.nds-mega{display:none}.nds-ticker-window{overflow:hidden;white-space:nowrap;flex:1}.nds-ticker-window>div{display:inline-block;min-width:max-content;font-weight:750;animation:ndsTickerMove 25s linear infinite}.nds-ticker-item{display:inline-block;margin-right:42px}.nds-ticker-item b{font-weight:900}.nds-announcement-ticker:hover #ndsTickerTrack{animation-play-state:paused}@keyframes ndsTickerMove{from{transform:translateX(100vw)}to{transform:translateX(-100%)}}.nds-announcement-popup{position:fixed;z-index:9999;right:18px;top:85px;width:min(380px,calc(100vw - 36px));padding:22px 20px 18px;border-radius:16px;background:linear-gradient(135deg,#ec4899,#be185d);color:white;box-shadow:0 18px 55px #83184355;animation:ndsPopIn .35s ease-out}.nds-announcement-popup button{position:absolute;right:10px;top:7px;border:0;background:#ffffff30;color:white;border-radius:50%;width:30px;height:30px;font-size:22px}.nds-announcement-popup b{display:block;font-size:18px;padding-right:28px}.nds-announcement-popup p{line-height:1.5;margin:10px 0 0}@keyframes ndsPopIn{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:translateY(0)}}.nds-doc-services{margin:22px 0;padding:24px;border:1px solid #f3c3dc;border-radius:18px;background:linear-gradient(120deg,#fff4fa,#fff);box-shadow:0 8px 24px #9d174d0d}.nds-doc-services h2{margin:6px 0;color:#8b1b55}.nds-doc-services p{color:#76556a}.nds-doc-actions{display:flex;flex-wrap:wrap;gap:12px;margin:15px 0}.nds-doc-actions a{display:inline-flex;padding:13px 20px;border-radius:12px;color:#fff;text-decoration:none;font-weight:800;background:linear-gradient(100deg,#ec4899,#be185d)}.nds-doc-services small{color:#805b72}
+
+/* NISAR public trust, partner feedback and contact sections */
+.nds-trust-panel,.nds-reviews{margin-top:22px}
+.nds-trust-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.nds-trust-stats article{padding:24px 14px;text-align:center;border:1px solid #dce6ef;border-radius:16px;background:linear-gradient(145deg,#fff,#f2f7fc);box-shadow:0 7px 20px #173e6310}
+.nds-trust-stats strong{display:block;color:#1458a6;font-size:clamp(28px,5vw,40px);line-height:1.15;font-weight:850}
+.nds-trust-stats span{display:block;margin-top:8px;color:#586b80;font-size:13px;font-weight:650}
+.nds-review-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.nds-review-card{padding:18px;border:1px solid #dce6ef;border-radius:14px;background:#f8fbff;box-shadow:0 5px 16px #173e630a;min-width:0}
+.nds-review-stars{color:#eab308;letter-spacing:2px;font-size:19px}
+.nds-review-card p{margin:10px 0 13px;line-height:1.55;overflow-wrap:anywhere}
+.nds-review-card small{display:block;color:#586b80;font-weight:700}
+.nds-review-card time{display:block;margin-top:6px;color:#8190a1;font-size:11px}
+.nds-feedback-form{margin-top:22px;padding:18px;border:1px solid #dce6ef;border-radius:14px;background:#fff;display:grid;gap:12px}
+.nds-feedback-form h3,.nds-feedback-form p{margin:0}
+.nds-feedback-form label{display:grid;gap:6px;font-weight:650}
+.nds-feedback-form select,.nds-feedback-form textarea{width:100%;padding:12px;border:1px solid #cbd9e7;border-radius:9px;background:#fff;font:inherit}
+.nds-feedback-form textarea{min-height:110px;resize:vertical}
+.nds-feedback-form #ndsFeedbackStatus{font-size:13px;color:#1458a6}
+.nds-contact{align-items:center;gap:20px}
+.nds-contact a:not(.primary){color:#1458a6}
+@media(max-width:650px){.nds-trust-stats{grid-template-columns:1fr}.nds-review-list{grid-template-columns:1fr}.nds-contact{align-items:flex-start;flex-direction:column}}

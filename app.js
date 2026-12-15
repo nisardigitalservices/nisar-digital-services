@@ -260,7 +260,7 @@ showFraudAwareness();}
 
 /* Main portal language UI: translates visible fixed interface copy; service records/API data are preserved. */
 const ndsLanguageCopy={
-en:{heroTitle:'Government & Digital Services',heroText:'Find the required government or digital service. The customer completes the application on the official government portal.',login:'Retailer / Distributor Login',browse:'Find a service to apply',explore:'Explore Government & Digital Services',search:'Search service',state:'State / Union Territory',wallet:'Wallet & Commission',recharge:'Wallet Recharge',refresh:'Refresh Balance & History',history:'Wallet Transaction History',assistant:'NISAR Service Assistant',support:'Need help?',logout:'Logout',directory:'ALL INDIA SERVICE DIRECTORY',workspace:'Services Dashboard',commission:'Commission Summary'},
+en:{heroTitle:'Government & Digital Services',heroText:'A complete digital service platform for Retailers and Distributors. Access government and digital services, manage applications, track transactions and grow your business with reliable support — all from one platform.',login:'Retailer / Distributor Login',browse:'Find a service to apply',explore:'Explore Government & Digital Services',search:'Search service',state:'State / Union Territory',wallet:'Wallet & Commission',recharge:'Wallet Recharge',refresh:'Refresh Balance & History',history:'Wallet Transaction History',assistant:'NISAR Service Assistant',support:'Need help?',logout:'Logout',directory:'ALL INDIA SERVICE DIRECTORY',workspace:'Services Dashboard',commission:'Commission Summary'},
 hi:{heroTitle:'सरकारी और डिजिटल सेवाएँ',heroText:'अपनी आवश्यक सरकारी या डिजिटल सेवा खोजें। आवेदन आधिकारिक सरकारी पोर्टल पर पूरा किया जाता है।',login:'रिटेलर / डिस्ट्रीब्यूटर लॉगिन',browse:'आवेदन के लिए सेवा खोजें',explore:'सरकारी और डिजिटल सेवाएँ देखें',search:'सेवा खोजें',state:'राज्य / केंद्र शासित प्रदेश',wallet:'वॉलेट और कमीशन',recharge:'वॉलेट रिचार्ज',refresh:'बैलेंस और हिस्ट्री रीफ्रेश करें',history:'वॉलेट लेन-देन इतिहास',assistant:'NISAR सेवा सहायक',support:'मदद चाहिए?',logout:'लॉगआउट',directory:'अखिल भारतीय सेवा निर्देशिका',workspace:'सेवा डैशबोर्ड',commission:'कमीशन सारांश'},
 te:{heroTitle:'ప్రభుత్వ మరియు డిజిటల్ సేవలు',heroText:'మీకు అవసరమైన ప్రభుత్వ లేదా డిజిటల్ సేవను కనుగొనండి. దరఖాస్తును అధికారిక ప్రభుత్వ పోర్టల్‌లో పూర్తి చేయాలి.',login:'రిటైలర్ / డిస్ట్రిబ్యూటర్ లాగిన్',browse:'దరఖాస్తు కోసం సేవను కనుగొనండి',explore:'ప్రభుత్వ మరియు డిజిటల్ సేవలు',search:'సేవను వెతకండి',state:'రాష్ట్రం / కేంద్రపాలిత ప్రాంతం',wallet:'వాలెట్ మరియు కమిషన్',recharge:'వాలెట్ రీచార్జ్',refresh:'బ్యాలెన్స్ మరియు చరిత్రను రిఫ్రెష్ చేయండి',history:'వాలెట్ లావాదేవీల చరిత్ర',assistant:'NISAR సేవా సహాయకుడు',support:'సహాయం కావాలా?',logout:'లాగ్ అవుట్',directory:'అఖిల భారత సేవల డైరెక్టరీ',workspace:'సేవల డాష్‌బోర్డ్',commission:'కమిషన్ వివరాలు'},
 ur:{heroTitle:'سرکاری اور ڈیجیٹل خدمات',heroText:'اپنی مطلوبہ سرکاری یا ڈیجیٹل سروس تلاش کریں۔ درخواست سرکاری پورٹل پر مکمل کی جاتی ہے۔',login:'ریٹیلر / ڈسٹری بیوٹر لاگ اِن',browse:'درخواست کے لیے سروس تلاش کریں',explore:'سرکاری اور ڈیجیٹل خدمات',search:'سروس تلاش کریں',state:'ریاست / مرکز کے زیر انتظام علاقہ',wallet:'والٹ اور کمیشن',recharge:'والٹ ریچارج',refresh:'بیلنس اور ہسٹری تازہ کریں',history:'والٹ لین دین کی ہسٹری',assistant:'NISAR سروس اسسٹنٹ',support:'مدد چاہیے؟',logout:'لاگ آؤٹ',directory:'آل انڈیا سروس ڈائریکٹری',workspace:'سروس ڈیش بورڈ',commission:'کمیشن کا خلاصہ'},
@@ -319,3 +319,36 @@ document.addEventListener('DOMContentLoaded',ndsApplyLanguage);
 document.addEventListener('DOMContentLoaded',init);
 
 $('state')?.addEventListener('change',()=>{active='All';render();});
+
+
+// Live approved-partner counts and partner-authenticated feedback.
+async function ndsLoadPartnerStats(){
+ try{const r=await fetch(API_BASE+'/api/public/partner-stats',{cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();
+  const set=(id,n)=>{const el=document.getElementById(id);if(el)el.textContent=Number(n||0).toLocaleString('en-IN')};
+  set('ndsPartnerCount',d.total);set('ndsRetailerCount',d.retailers);set('ndsDistributorCount',d.distributors);
+ }catch{['ndsPartnerCount','ndsRetailerCount','ndsDistributorCount'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='—'})}
+}
+async function ndsLoadFeedback(){
+ const host=document.getElementById('ndsReviewList');if(!host)return;
+ try{const r=await fetch(API_BASE+'/api/public/feedback',{cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();host.replaceChildren();
+  if(!Array.isArray(d.items)||!d.items.length){const p=document.createElement('p');p.textContent='No partner feedback has been submitted yet. Be the first to share your experience.';host.append(p);return}
+  d.items.forEach(item=>{const card=document.createElement('article');card.className='nds-review-card';const stars=document.createElement('div');stars.className='nds-review-stars';stars.textContent='★'.repeat(Math.max(0,Math.min(5,Number(item.rating)||0)) )+'☆'.repeat(5-Math.max(0,Math.min(5,Number(item.rating)||0)));
+   const quote=document.createElement('p');quote.textContent=item.message;const by=document.createElement('small');by.textContent='— '+String(item.partnerName||'Partner')+', '+String(item.role||'Partner')+' • ID '+String(item.maskedPartnerId||'••••');const date=document.createElement('time');date.textContent=item.createdAt?new Date(item.createdAt).toLocaleDateString():'';
+   card.append(stars,quote,by,date);host.append(card);
+  });
+ }catch{host.textContent='Partner feedback is temporarily unavailable.'}
+}
+document.addEventListener('DOMContentLoaded',()=>{
+ ndsLoadPartnerStats();ndsLoadFeedback();setInterval(ndsLoadPartnerStats,20000);setInterval(ndsLoadFeedback,30000);
+ const form=document.getElementById('ndsFeedbackForm');if(!form)return;
+ form.addEventListener('submit',async ev=>{ev.preventDefault();const status=document.getElementById('ndsFeedbackStatus');const submit=form.querySelector('button[type=submit]');
+  const auth=token||sessionStorage.getItem('nds_partner_token')||localStorage.getItem('nds_partner_token')||'';
+  if(!auth){status.textContent='Please log in with your approved Retailer or Distributor ID before submitting feedback.';return}
+  submit.disabled=true;status.textContent='Submitting…';
+  try{const fd=new FormData(form);const response=await fetch(API_BASE+'/api/partner/feedback',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+auth},body:JSON.stringify({rating:Number(fd.get('rating')),message:String(fd.get('message')||'')})});
+   const result=await response.json();if(!response.ok)throw Error(result.message||'Could not submit feedback.');
+   form.reset();status.textContent=result.message||'Feedback submitted.';await ndsLoadFeedback();
+  }catch(err){status.textContent=err.message||'Please try again after logging in.'}
+  finally{submit.disabled=false}
+ });
+});

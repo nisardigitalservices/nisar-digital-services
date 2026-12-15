@@ -370,7 +370,8 @@ async function ndsLoadFeedback(section){
 }
 document.addEventListener('DOMContentLoaded',()=>{
  const agentLauncher=document.getElementById('agentLauncher'),agentPanel=document.getElementById('serviceAgent');
- if(agentLauncher&&agentPanel){agentLauncher.addEventListener('click',()=>{const opening=agentPanel.hidden;agentPanel.hidden=!opening;agentLauncher.setAttribute('aria-expanded',String(opening));if(opening)agentPanel.scrollIntoView({behavior:'smooth',block:'nearest'});});}
+ if(agentLauncher&&agentPanel){agentLauncher.addEventListener('click',()=>{const opening=agentPanel.hidden;agentPanel.hidden=!opening;agentLauncher.setAttribute('aria-expanded',String(opening));});}
+ document.querySelectorAll('.nds-gallery-track').forEach(track=>{const galleryImages=[...track.querySelectorAll('img')];if(!galleryImages.length)return;let galleryIndex=0;galleryImages.forEach((img,i)=>img.classList.toggle('is-active',i===0));setInterval(()=>{galleryImages[galleryIndex].classList.remove('is-active');galleryIndex=(galleryIndex+1)%galleryImages.length;galleryImages[galleryIndex].classList.add('is-active');},1000);});
  ndsLoadPartnerStats();ndsRotateReview();setInterval(ndsLoadPartnerStats,10000);setInterval(ndsRotateReview,1000);
  const sections=[...document.querySelectorAll('[data-nds-reviews]')];
  sections.forEach(section=>{

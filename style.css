@@ -381,3 +381,27 @@ body:has(#servicesPanel:not([hidden])) #dashboardSupport{display:none!important}
 .heroMark.brand-heading-carousel{padding:0;overflow:hidden;width:min(360px,100%);border:1px solid #ffffff55;border-radius:18px;background:#fff;flex:0 1 360px}
 .brand-heading-carousel img{display:block;width:100%;height:auto;aspect-ratio:3/1;object-fit:cover}
 @media(max-width:640px){.home-welcome-dialog{width:96vw}.heroMark.brand-heading-carousel{width:100%;max-width:100%;flex-basis:100%}}
+
+/* Homepage hero: keep the welcome ticker and rotating brand banners inside the blue frame. */
+.hero{
+  display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;
+  align-items:stretch!important;justify-content:flex-start!important;gap:12px!important;
+  width:100%;padding:clamp(12px,2vw,24px)!important;overflow:hidden;
+}
+.hero .nds-announcement-ticker{
+  order:0;flex:0 0 auto!important;width:100%!important;max-width:100%!important;margin:0!important;
+}
+.hero .brand-heading-carousel{
+  order:1;display:block;flex:0 0 auto!important;width:100%!important;max-width:100%!important;
+  min-width:0;padding:0!important;margin:0!important;border:0!important;
+  border-radius:14px!important;overflow:hidden!important;background:transparent!important;
+}
+.hero .brand-heading-carousel img{
+  display:block;width:100%!important;height:auto!important;aspect-ratio:3/1;
+  object-fit:cover;border-radius:12px;
+}
+@media(max-width:640px){
+  .hero{padding:10px!important;gap:10px!important}
+  .hero .brand-heading-carousel{width:100%!important;max-width:100%!important;flex-basis:auto!important}
+  .hero .brand-heading-carousel img{aspect-ratio:3/1}
+}

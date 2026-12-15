@@ -315,3 +315,13 @@ body{background:var(--nds-bg)}
 .nds-contact{align-items:center;gap:20px}
 .nds-contact a:not(.primary){color:#1458a6}
 @media(max-width:650px){.nds-trust-stats{grid-template-columns:1fr}.nds-review-list{grid-template-columns:1fr}.nds-contact{align-items:flex-start;flex-direction:column}}
+
+/* Bottom-of-page partner network and one-second experience ticker */
+.nds-trust-panel,.nds-reviews{margin-top:24px;margin-bottom:24px}
+.nds-review-ticker{min-height:180px;display:flex;align-items:stretch;margin:16px 0 22px}
+.nds-review-ticker .nds-review-card{width:100%;display:flex;flex-direction:column;justify-content:center;text-align:center;padding:26px 22px;background:linear-gradient(145deg,#fff,#f2f7fc);border:1px solid #d7e4ef;border-radius:16px;box-shadow:0 8px 24px #173e6310}
+.nds-review-ticker .nds-review-card p{font-size:clamp(17px,2.2vw,22px);font-weight:600;line-height:1.5;margin:14px auto;max-width:900px}
+.nds-review-ticker .nds-review-card small{font-size:13px;color:#58718b}
+.nds-sample-note{padding:11px 14px;margin:12px 0;border-radius:10px;background:#f1f6fb;color:#536b83;font-size:13px;line-height:1.5}
+.nds-real-feedback-title{margin:20px 0 12px;color:#203d5a}
+.nds-feedback-form{margin-top:22px}

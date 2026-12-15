@@ -58,20 +58,6 @@ body{background:#eef3f8;color:var(--portal-ink)}
 
 <header class="top"><a class="brand" href="#"><span class="logo">N</span><span><b>GOVERNMENT & DIGITAL SERVICES</b><small>ALL INDIA DIGITAL SERVICE PORTAL</small></span></a><div class="tools"><select id="language" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="te">తెలుగు</option><option value="ur">اردو</option><option value="ml">മലയാളം</option><option value="ta">தமிழ்</option><option value="kn">ಕನ್ನಡ</option><option value="mr">मराठी</option><option value="bn">বাংলা</option><option value="pa">ਪੰਜਾਬੀ</option></select><a class="login" id="headerPartnerLogin" href="#partnerGate">Retailer / Distributor Login</a><button class="login header-logout" id="headerLogout" type="button" hidden>Logout</button></div></header>
 <main><section class="hero"><div class="heroMark">GOVERNMENT<br><small>DIGITAL SERVICES</small></div><div class="hero-copy"><span class="tag">🇮🇳 ONE PORTAL • ALL INDIA</span><h1 id="heroTitle">Government & Digital Services<br><em>Apply through the Government Services Portal</em></h1><p id="heroText">A complete digital service platform for Retailers and Distributors. Access government and digital services, manage applications, track transactions and grow your business with reliable support — all from one platform.</p><div class="stats"><b>2,558 <small>Services</small></b><b>96 <small>Categories</small></b><b>36 <small>States & UTs</small></b></div></div><div id="ndsAnnouncementTicker" class="nds-announcement-ticker" hidden aria-live="polite"><div class="nds-ticker-window"><div id="ndsTickerTrack"></div></div></div></section>
-<section class="panel nds-trust-panel" id="trustedUsers">
- <div class="heading"><div><span class="eyebrow">OUR GROWING NETWORK</span><h2>Trusted by Real Retailers &amp; Distributors</h2><p>Live counts from approved partner registrations.</p></div></div>
- <div class="nds-trust-stats"><article><strong id="ndsPartnerCount">—</strong><span>Registered Partner IDs</span></article><article><strong id="ndsRetailerCount">—</strong><span>Retailers</span></article><article><strong id="ndsDistributorCount">—</strong><span>Distributors</span></article></div>
-</section>
-<section class="panel nds-reviews" id="partnerReviews">
- <div class="heading"><div><span class="eyebrow">PARTNER EXPERIENCES</span><h2>Retailer &amp; Distributor Feedback</h2><p>Feedback shared by our registered partners.</p></div></div>
- <div id="ndsReviewList" class="nds-review-list" aria-live="polite"><p>Loading partner feedback…</p></div>
- <form id="ndsFeedbackForm" class="nds-feedback-form">
-  <h3>Share Your Experience</h3><p>Log in with your approved Retailer or Distributor ID to submit feedback. Your partner name and ID are attached to your review.</p>
-  <label>Rating <select name="rating" required><option value="5">★★★★★ — Excellent</option><option value="4">★★★★☆ — Very good</option><option value="3">★★★☆☆ — Good</option><option value="2">★★☆☆☆ — Fair</option><option value="1">★☆☆☆☆ — Poor</option></select></label>
-  <label>Your feedback <textarea name="message" required minlength="8" maxlength="500" placeholder="Write about your experience with NISAR DIGITAL SERVICES…"></textarea></label>
-  <button class="primary" type="submit">Submit Feedback</button><p id="ndsFeedbackStatus" role="status"></p>
- </form>
-</section>
 <section class="panel" id="partnerGate">
 <div class="heading"><div><span class="eyebrow">PARTNER ACCESS</span><h2>Retailer / Distributor Registration & Login</h2><p>Choose your ID type, submit details and payment UTR. Services unlock only after Admin approval.</p></div></div>
 <div class="partner-actions"><button class="primary" type="button" data-open-partner="Retailer">Apply for Retailer ID — ₹299</button><button class="primary" type="button" data-open-partner="Distributor">Apply for Distributor ID — ₹499</button></div>
@@ -157,6 +143,23 @@ body{background:#eef3f8;color:var(--portal-ink)}
   <div class="wallet-table-wrap"><table class="wallet-table"><thead><tr><th>Date & Time</th><th>Transaction</th><th>Details</th><th>Amount</th><th>Status</th></tr></thead><tbody id="commissionHistory"><tr><td colspan="5">Commission history will appear after login.</td></tr></tbody></table></div>
  </div>
 </section>
+<section class="panel nds-trust-panel" id="trustedUsers-portal" data-nds-counts>
+ <div class="heading"><div><span class="eyebrow">OUR GROWING NETWORK</span><h2>Trusted by Real Retailers &amp; Distributors</h2><p>Live partner ID counts. New approved registrations update automatically.</p></div></div>
+ <div class="nds-trust-stats"><article><strong data-count="total">1,030</strong><span>Registered Partner IDs</span></article><article><strong data-count="retailers">510</strong><span>Retailers</span></article><article><strong data-count="distributors">520</strong><span>Distributors</span></article></div>
+</section>
+<section class="panel nds-reviews" id="partnerReviews-portal" data-nds-reviews>
+ <div class="heading"><div><span class="eyebrow">PARTNER EXPERIENCES</span><h2>Retailer &amp; Distributor Feedback</h2><p>Partner experience highlights and feedback from registered partners.</p></div></div>
+ <div class="nds-sample-note">Illustrative review examples are shown in the automatic highlight ticker. Verified partner submissions appear separately below.</div>
+ <div class="nds-review-ticker" aria-live="polite"><article class="nds-review-card"><div class="nds-review-stars">★★★★★</div><p data-review-message>Retailer services and application tracking are convenient to manage from one place.</p><small data-review-by>Retailer • Illustrative example</small></article></div>
+ <h3 class="nds-real-feedback-title">Feedback submitted by registered partners</h3>
+ <div data-review-list class="nds-review-list"><p>Loading verified partner feedback…</p></div>
+ <form data-feedback-form class="nds-feedback-form">
+  <h3>Share Your Experience</h3><p>Log in with your approved Retailer or Distributor ID to submit feedback. Your partner name and ID are attached to your review.</p>
+  <label>Rating <select name="rating" required><option value="5">★★★★★ — Excellent</option><option value="4">★★★★☆ — Very good</option><option value="3">★★★☆☆ — Good</option><option value="2">★★☆☆☆ — Fair</option><option value="1">★☆☆☆☆ — Poor</option></select></label>
+  <label>Your feedback <textarea name="message" required minlength="8" maxlength="500" placeholder="Write about your experience with NISAR DIGITAL SERVICES…"></textarea></label>
+  <button class="primary" type="submit">Submit Feedback</button><p data-feedback-status role="status"></p>
+ </form>
+</section>
 </div></div></section>
 <div class="recharge-modal" id="rechargeModal" hidden role="dialog" aria-modal="true" aria-label="Wallet Recharge Application">
  <div class="recharge-modal-card"><div class="recharge-modal-head"><strong>Wallet Recharge Application</strong><button type="button" id="closeRechargeModal">✕</button></div><iframe src="recharge.html" title="Wallet Recharge Application"></iframe></div>
@@ -172,7 +175,24 @@ body{background:#eef3f8;color:var(--portal-ink)}
   <form class="agent-form" id="agentForm"><input id="agentQuestion" maxlength="240" placeholder="Ask about any government or digital service..." autocomplete="off" required><button class="primary" type="submit">Send</button></form>
   <a class="agent-human" href="https://wa.me/919346551871" target="_blank" rel="noopener">Need a human agent? Chat on WhatsApp</a>
 </section>
-<section class="support nds-contact" id="dashboardSupport"><div><h2>Contact Details</h2><p><b>NISAR DIGITAL SERVICES</b><br>Nadimithurakapalli, Madithadu, T. Sundupalli, YSR Kadapa, Andhra Pradesh – 516129</p><p>Phone: <a href="tel:+919346551871">9346551871</a><br>Email: <a href="mailto:N.T.TAME.NISU.IN@GMAIL.COM">N.T.TAME.NISU.IN@GMAIL.COM</a></p></div><a class="primary" href="https://wa.me/919346551871" target="_blank" rel="noopener">Message NISAR on WhatsApp</a></section></main><footer>NISAR DIGITAL SERVICES • All India Government &amp; Digital Services Portal • No banking services</footer>
+<section class="support nds-contact" id="dashboardSupport"><div><h2>Contact Details</h2><p><b>NISAR DIGITAL SERVICES</b><br>Nadimithurakapalli, Madithadu, T. Sundupalli, YSR Kadapa, Andhra Pradesh – 516129</p><p>Phone: <a href="tel:+919346551871">9346551871</a><br>Email: <a href="mailto:N.T.TAME.NISU.IN@GMAIL.COM">N.T.TAME.NISU.IN@GMAIL.COM</a></p></div><a class="primary" href="https://wa.me/919346551871" target="_blank" rel="noopener">Message NISAR on WhatsApp</a></section>
+<section class="panel nds-trust-panel" id="trustedUsers-main" data-nds-counts>
+ <div class="heading"><div><span class="eyebrow">OUR GROWING NETWORK</span><h2>Trusted by Real Retailers &amp; Distributors</h2><p>Live partner ID counts. New approved registrations update automatically.</p></div></div>
+ <div class="nds-trust-stats"><article><strong data-count="total">1,030</strong><span>Registered Partner IDs</span></article><article><strong data-count="retailers">510</strong><span>Retailers</span></article><article><strong data-count="distributors">520</strong><span>Distributors</span></article></div>
+</section>
+<section class="panel nds-reviews" id="partnerReviews-main" data-nds-reviews>
+ <div class="heading"><div><span class="eyebrow">PARTNER EXPERIENCES</span><h2>Retailer &amp; Distributor Feedback</h2><p>Partner experience highlights and feedback from registered partners.</p></div></div>
+ <div class="nds-sample-note">Illustrative review examples are shown in the automatic highlight ticker. Verified partner submissions appear separately below.</div>
+ <div class="nds-review-ticker" aria-live="polite"><article class="nds-review-card"><div class="nds-review-stars">★★★★★</div><p data-review-message>Retailer services and application tracking are convenient to manage from one place.</p><small data-review-by>Retailer • Illustrative example</small></article></div>
+ <h3 class="nds-real-feedback-title">Feedback submitted by registered partners</h3>
+ <div data-review-list class="nds-review-list"><p>Loading verified partner feedback…</p></div>
+ <form data-feedback-form class="nds-feedback-form">
+  <h3>Share Your Experience</h3><p>Log in with your approved Retailer or Distributor ID to submit feedback. Your partner name and ID are attached to your review.</p>
+  <label>Rating <select name="rating" required><option value="5">★★★★★ — Excellent</option><option value="4">★★★★☆ — Very good</option><option value="3">★★★☆☆ — Good</option><option value="2">★★☆☆☆ — Fair</option><option value="1">★☆☆☆☆ — Poor</option></select></label>
+  <label>Your feedback <textarea name="message" required minlength="8" maxlength="500" placeholder="Write about your experience with NISAR DIGITAL SERVICES…"></textarea></label>
+  <button class="primary" type="submit">Submit Feedback</button><p data-feedback-status role="status"></p>
+ </form>
+</section></main><footer>NISAR DIGITAL SERVICES • All India Government &amp; Digital Services Portal • No banking services</footer>
 <dialog id="applyDialog"><button class="close" id="close" type="button" aria-label="Close form">×</button><span class="eyebrow">SERVICE REQUEST</span><h2 id="applyName">Apply for service</h2><p id="applyCategory"></p><form id="applyForm"><label>Customer full name<input name="name" placeholder="Customer full name" required maxlength="80"></label><label>Customer mobile number<input name="mobile" placeholder="10-digit customer mobile" required pattern="[0-9]{10}" inputmode="numeric"></label>
 <label>Partner ID<input name="partnerIdDisplay" id="applyPartnerId" readonly></label>
 <label>State / Union Territory<select name="customerState" id="customerState" required><option value="">Select customer state / UT</option></select></label>

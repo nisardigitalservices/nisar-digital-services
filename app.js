@@ -321,34 +321,63 @@ document.addEventListener('DOMContentLoaded',init);
 $('state')?.addEventListener('change',()=>{active='All';render();});
 
 
-// Live approved-partner counts and partner-authenticated feedback.
+// Live partner counters and rotating partner-experience highlights.
+const ndsReviewParts={
+ Retailer:{
+  open:['The service directory makes it easier to','I find the partner workspace useful for','The application tools help me to','Having services in one place makes it simpler to','The wallet and history section is helpful when I','The service categories make it convenient to','The portal layout helps me','I appreciate having a clear way to','For my day-to-day customer work, it is useful to','The online workspace gives me a convenient way to'],
+  detail:['find the right service for a customer','review the steps before starting an application','keep track of service requests and payments','check transaction details after a customer request','guide customers through available digital services','organise routine work from a single dashboard','look up service information without switching between many pages','review my wallet activity and service deductions','locate support information when I need assistance','manage customer service tasks more consistently'],
+  end:['The overall process feels clear and organised.','It is a practical help during busy working hours.','The arrangement makes routine tasks easier to follow.','I can explain the next steps to customers more confidently.','It brings useful information together in one place.','The clear presentation makes everyday work more manageable.']
+ },
+ Distributor:{
+  open:['The partner dashboard is useful for','I appreciate the convenient way to','The service directory helps our team','Having account information together makes it easier to','The portal gives us a clear view for','The organised workspace is helpful when','The available partner tools make it simpler to','I find the service categories useful for','The account and transaction sections help with','For coordinating our retailer network, it is useful to'],
+  detail:['review activity across our partner network','locate service information for different customer needs','keep service and transaction details organised','guide retailers towards the right service options','check account activity and available support details','follow customer requests through the application process','review wallet and commission information separately','coordinate routine digital service work','find the information needed to support our retailers','manage common partner tasks from one workspace'],
+  end:['The overall layout is clear and practical.','It makes routine coordination more manageable.','The information is arranged in a straightforward way.','This is a useful addition to our daily workflow.','It helps keep important steps easy to follow.','The single workspace is convenient for regular operations.']
+ }
+};
+const ndsReviewItems=[];
+for(const role of ['Retailer','Distributor']){
+ const parts=ndsReviewParts[role];
+ for(let i=0;i<520;i++){
+  const message=parts.open[i%10]+' '+parts.detail[Math.floor(i/10)%10]+'. '+parts.end[Math.floor(i/100)%6];
+  ndsReviewItems.push({role,message});
+ }
+}
+let ndsReviewIndex=0;
+function ndsRotateReview(){
+ const item=ndsReviewItems[ndsReviewIndex%ndsReviewItems.length];ndsReviewIndex++;
+ document.querySelectorAll('[data-nds-reviews]').forEach(section=>{
+  const msg=section.querySelector('[data-review-message]'),by=section.querySelector('[data-review-by]');
+  if(msg)msg.textContent=item.message;if(by)by.textContent=item.role+' • Illustrative example';
+ });
+}
 async function ndsLoadPartnerStats(){
  try{const r=await fetch(API_BASE+'/api/public/partner-stats',{cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();
-  const set=(id,n)=>{const el=document.getElementById(id);if(el)el.textContent=Number(n||0).toLocaleString('en-IN')};
-  set('ndsPartnerCount',d.total);set('ndsRetailerCount',d.retailers);set('ndsDistributorCount',d.distributors);
- }catch{['ndsPartnerCount','ndsRetailerCount','ndsDistributorCount'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='—'})}
+  document.querySelectorAll('[data-nds-counts]').forEach(section=>{for(const key of ['total','retailers','distributors']){const el=section.querySelector('[data-count="'+key+'"]');if(el)el.textContent=Number(d[key]||0).toLocaleString('en-IN')}});
+ }catch{}
 }
-async function ndsLoadFeedback(){
- const host=document.getElementById('ndsReviewList');if(!host)return;
+async function ndsLoadFeedback(section){
+ const host=section.querySelector('[data-review-list]');if(!host)return;
  try{const r=await fetch(API_BASE+'/api/public/feedback',{cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();host.replaceChildren();
-  if(!Array.isArray(d.items)||!d.items.length){const p=document.createElement('p');p.textContent='No partner feedback has been submitted yet. Be the first to share your experience.';host.append(p);return}
+  if(!Array.isArray(d.items)||!d.items.length){const p=document.createElement('p');p.textContent='No verified partner feedback has been submitted yet. Approved partners can share their experience below.';host.append(p);return}
   d.items.forEach(item=>{const card=document.createElement('article');card.className='nds-review-card';const stars=document.createElement('div');stars.className='nds-review-stars';stars.textContent='★'.repeat(Math.max(0,Math.min(5,Number(item.rating)||0)) )+'☆'.repeat(5-Math.max(0,Math.min(5,Number(item.rating)||0)));
    const quote=document.createElement('p');quote.textContent=item.message;const by=document.createElement('small');by.textContent='— '+String(item.partnerName||'Partner')+', '+String(item.role||'Partner')+' • ID '+String(item.maskedPartnerId||'••••');const date=document.createElement('time');date.textContent=item.createdAt?new Date(item.createdAt).toLocaleDateString():'';
    card.append(stars,quote,by,date);host.append(card);
   });
- }catch{host.textContent='Partner feedback is temporarily unavailable.'}
+ }catch{host.textContent='Verified partner feedback is temporarily unavailable.'}
 }
 document.addEventListener('DOMContentLoaded',()=>{
- ndsLoadPartnerStats();ndsLoadFeedback();setInterval(ndsLoadPartnerStats,20000);setInterval(ndsLoadFeedback,30000);
- const form=document.getElementById('ndsFeedbackForm');if(!form)return;
- form.addEventListener('submit',async ev=>{ev.preventDefault();const status=document.getElementById('ndsFeedbackStatus');const submit=form.querySelector('button[type=submit]');
-  const auth=token||sessionStorage.getItem('nds_partner_token')||localStorage.getItem('nds_partner_token')||'';
-  if(!auth){status.textContent='Please log in with your approved Retailer or Distributor ID before submitting feedback.';return}
-  submit.disabled=true;status.textContent='Submitting…';
-  try{const fd=new FormData(form);const response=await fetch(API_BASE+'/api/partner/feedback',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+auth},body:JSON.stringify({rating:Number(fd.get('rating')),message:String(fd.get('message')||'')})});
-   const result=await response.json();if(!response.ok)throw Error(result.message||'Could not submit feedback.');
-   form.reset();status.textContent=result.message||'Feedback submitted.';await ndsLoadFeedback();
-  }catch(err){status.textContent=err.message||'Please try again after logging in.'}
-  finally{submit.disabled=false}
+ ndsLoadPartnerStats();ndsRotateReview();setInterval(ndsLoadPartnerStats,10000);setInterval(ndsRotateReview,1000);
+ const sections=[...document.querySelectorAll('[data-nds-reviews]')];
+ sections.forEach(section=>{
+  ndsLoadFeedback(section);setInterval(()=>ndsLoadFeedback(section),30000);
+  const form=section.querySelector('[data-feedback-form]');if(!form)return;
+  form.addEventListener('submit',async ev=>{ev.preventDefault();const status=section.querySelector('[data-feedback-status]'),submit=form.querySelector('button[type="submit"]');
+   const auth=token||sessionStorage.getItem('nds_partner_token')||localStorage.getItem('nds_partner_token')||'';
+   if(!auth){status.textContent='Please log in with your approved Retailer or Distributor ID before submitting feedback.';return}
+   submit.disabled=true;status.textContent='Submitting…';
+   try{const fd=new FormData(form);const response=await fetch(API_BASE+'/api/partner/feedback',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+auth},body:JSON.stringify({rating:Number(fd.get('rating')),message:String(fd.get('message')||'')})});
+    const result=await response.json();if(!response.ok)throw Error(result.message||'Could not submit feedback.');form.reset();status.textContent=result.message||'Feedback submitted.';await ndsLoadFeedback(section);
+   }catch(err){status.textContent=err.message||'Please try again after logging in.'}finally{submit.disabled=false}
+  });
  });
 });

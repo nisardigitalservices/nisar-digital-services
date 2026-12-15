@@ -335,21 +335,22 @@ const ndsReviewParts={
  }
 };
 const ndsReviewItems=[];
-// Exactly 99 clearly labelled illustrative samples are shown before verified live feedback.
-for(let i=0;i<99;i++){
- const role=i%2===0?'Retailer':'Distributor';
+for(const role of ['Retailer','Distributor']){
  const parts=ndsReviewParts[role];
- const n=Math.floor(i/2);
- const message=parts.open[n%10]+' '+parts.detail[Math.floor(n/10)%10]+'. '+parts.end[Math.floor(n/50)%6];
- ndsReviewItems.push({role,message,isLive:false});
+ for(let i=0;i<520;i++){
+  const message=parts.open[i%10]+' '+parts.detail[Math.floor(i/10)%10]+'. '+parts.end[Math.floor(i/100)%6];
+  ndsReviewItems.push({role,message});
+ }
 }
 let ndsReviewIndex=0;
 let ndsLiveReviews=[];
 function ndsRotateReview(){
- // Cycle through all 99 sample highlights first, then every verified partner submission.
- const pool=[...ndsReviewItems,...ndsLiveReviews];
+ // Always show all 99 illustrative examples first, then cycle through real partner feedback.
+ const samples=ndsReviewItems.slice(0,99);
+ const pool=[...samples,...ndsLiveReviews];
  if(!pool.length)return;
- const item=pool[ndsReviewIndex%pool.length];ndsReviewIndex++;
+ const item=pool[ndsReviewIndex%pool.length];
+ ndsReviewIndex++;
  document.querySelectorAll('[data-nds-reviews]').forEach(section=>{
   const msg=section.querySelector('[data-review-message]'),by=section.querySelector('[data-review-by]');
   if(msg)msg.textContent=item.message;
@@ -363,20 +364,15 @@ async function ndsLoadPartnerStats(){
 }
 async function ndsLoadFeedback(section){
  try{
-  const r=await fetch(API_BASE+'/api/public/feedback',{cache:'no-store'});if(!r.ok)throw Error();
-  const d=await r.json();
+  const r=await fetch(API_BASE+'/api/public/feedback',{cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();
   if(Array.isArray(d.items)){
    ndsLiveReviews=d.items.map(item=>({message:String(item.message||''),role:String(item.role||'Partner'),partnerName:String(item.partnerName||'Registered partner'),isLive:true})).filter(item=>item.message);
-   // Keep the current ticker position so refreshing feedback never restarts the sample sequence.
   }
  }catch{}
 }
 document.addEventListener('DOMContentLoaded',()=>{
  const agentLauncher=document.getElementById('agentLauncher'),agentPanel=document.getElementById('serviceAgent');
- const helpAssistantLink=document.getElementById('sidebarHelpAssistant');
- const openAgent=()=>{if(!agentPanel)return;agentPanel.hidden=false;agentLauncher?.setAttribute('aria-expanded','true');agentPanel.scrollIntoView({behavior:'smooth',block:'start'});setTimeout(()=>document.getElementById('agentQuestion')?.focus({preventScroll:true}),350);};
- if(agentLauncher&&agentPanel){agentLauncher.addEventListener('click',()=>{const opening=agentPanel.hidden;agentPanel.hidden=!opening;agentLauncher.setAttribute('aria-expanded',String(opening));if(opening)agentPanel.scrollIntoView({behavior:'smooth',block:'start'});});}
- if(helpAssistantLink){helpAssistantLink.addEventListener('click',ev=>{ev.preventDefault();openAgent();});}
+ if(agentLauncher&&agentPanel){agentLauncher.addEventListener('click',()=>{const opening=agentPanel.hidden;agentPanel.hidden=!opening;agentLauncher.setAttribute('aria-expanded',String(opening));});}
  document.querySelectorAll('.nds-gallery-track').forEach(track=>{const galleryImages=[...track.querySelectorAll('img')];if(!galleryImages.length)return;let galleryIndex=0;galleryImages.forEach((img,i)=>img.classList.toggle('is-active',i===0));setInterval(()=>{galleryImages[galleryIndex].classList.remove('is-active');galleryIndex=(galleryIndex+1)%galleryImages.length;galleryImages[galleryIndex].classList.add('is-active');},1000);});
  ndsLoadPartnerStats();ndsRotateReview();setInterval(ndsLoadPartnerStats,10000);setInterval(ndsRotateReview,1000);
  const sections=[...document.querySelectorAll('[data-nds-reviews]')];

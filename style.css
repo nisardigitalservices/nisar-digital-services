@@ -361,7 +361,10 @@ body{background:var(--nds-bg)}
  .nds-contact>.primary{width:100%;text-align:center}
 }
 /* The public-page copies remain available on the home page, but are suppressed while the partner dashboard is open. */
-body:has(#servicesPanel:not([hidden])) > #trustedUsers-portal,
-body:has(#servicesPanel:not([hidden])) > #partnerReviews-portal,
-body:has(#servicesPanel:not([hidden])) > #nisarLocationGallery,
-body:has(#servicesPanel:not([hidden])) > #dashboardSupport{display:none!important}
+body:has(#servicesPanel:not([hidden])) #trustedUsers-portal,
+body:has(#servicesPanel:not([hidden])) #partnerReviews-portal,
+body:has(#servicesPanel:not([hidden])) #nisarLocationGallery,
+body:has(#servicesPanel:not([hidden])) #dashboardSupport{display:none!important}
+\n/* Feedback display: a single ticker is used; real feedback is not repeated in a separate card list. */
+.nds-real-feedback-title,.nds-review-list{display:none!important}
+.nds-sample-note{line-height:1.55}

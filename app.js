@@ -345,11 +345,18 @@ for(const role of ['Retailer','Distributor']){
 let ndsReviewIndex=0;
 let ndsLiveReviews=[];
 function ndsRotateReview(){
- const pool=ndsLiveReviews.length?ndsLiveReviews.concat(ndsReviewItems):ndsReviewItems;
+ const pool=[];
+ const live=ndsLiveReviews;
+ const total=Math.max(live.length, ndsReviewItems.length);
+ for(let i=0;i<total;i++){
+  if(live[i]) pool.push(live[i]);
+  if(ndsReviewItems[i]) pool.push(ndsReviewItems[i]);
+ }
  const item=pool[ndsReviewIndex%pool.length];ndsReviewIndex++;
  document.querySelectorAll('[data-nds-reviews]').forEach(section=>{
   const msg=section.querySelector('[data-review-message]'),by=section.querySelector('[data-review-by]');
-  if(msg)msg.textContent=item.message;if(by)by.textContent=item.isLive?(item.partnerName+' • '+item.role+' • Verified partner feedback'):(item.role+' • Illustrative example');
+  if(msg)msg.textContent=item.message;
+  if(by)by.textContent=item.isLive?(item.partnerName+' • '+item.role+' • Verified partner feedback'):(item.role+' • Illustrative example');
  });
 }
 async function ndsLoadPartnerStats(){

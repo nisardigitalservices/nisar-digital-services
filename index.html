@@ -57,7 +57,7 @@ body{background:#eef3f8;color:var(--portal-ink)}
 </style></head><body>
 
 <header class="top"><a class="brand" href="#"><span class="logo">N</span><span><b>GOVERNMENT & DIGITAL SERVICES</b><small>ALL INDIA DIGITAL SERVICE PORTAL</small></span></a><div class="tools"><select id="language" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="te">తెలుగు</option><option value="ur">اردو</option><option value="ml">മലയാളം</option><option value="ta">தமிழ்</option><option value="kn">ಕನ್ನಡ</option><option value="mr">मराठी</option><option value="bn">বাংলা</option><option value="pa">ਪੰਜਾਬੀ</option></select><a class="login" id="headerPartnerLogin" href="#partnerGate">Retailer / Distributor Login</a><button class="login header-logout" id="headerLogout" type="button" hidden>Logout</button></div></header>
-<main><section class="hero"><div class="heroMark brand-heading-carousel" aria-label="NISAR Digital Services service highlights"><img id="brandHeadingSlide" src="./main-welcome-new.png" alt="NISAR Digital Services service highlights"></div><div class="hero-copy hero-copy-compact"><div class="stats"><b>2,558 <small>Services</small></b><b>96 <small>Categories</small></b><b>36 <small>States & UTs</small></b></div></div><div id="ndsAnnouncementTicker" class="nds-announcement-ticker" hidden aria-live="polite"><div class="nds-ticker-window"><div id="ndsTickerTrack"></div></div></div></section>
+<main><section class="hero"><div class="heroMark brand-heading-carousel" aria-label="NISAR Digital Services brand designs"><img id="brandHeadingSlide" src="./brand-heading-slide-1.png" alt="NISAR Digital Services design"></div><div class="hero-copy"><span class="tag">🇮🇳 ONE PORTAL • ALL INDIA</span><h1 id="heroTitle">Government & Digital Services<br><em>Apply through the Government Services Portal</em></h1><p id="heroText">A complete digital service platform for Retailers and Distributors. Access government and digital services, manage applications, track transactions and grow your business with reliable support — all from one platform.</p><div class="stats"><b>2,558 <small>Services</small></b><b>96 <small>Categories</small></b><b>36 <small>States & UTs</small></b></div></div><div id="ndsAnnouncementTicker" class="nds-announcement-ticker" hidden aria-live="polite"><div class="nds-ticker-window"><div id="ndsTickerTrack"></div></div></div></section>
 <section class="panel" id="partnerGate">
 <div class="heading"><div><span class="eyebrow">PARTNER ACCESS</span><h2>Retailer / Distributor Registration & Login</h2><p>Choose your ID type, submit details and payment UTR. Services unlock only after Admin approval.</p></div></div>
 <div class="partner-actions"><button class="primary" type="button" data-open-partner="Retailer">Apply for Retailer ID — ₹299</button><button class="primary" type="button" data-open-partner="Distributor">Apply for Distributor ID — ₹499</button></div>
@@ -75,8 +75,8 @@ body{background:#eef3f8;color:var(--portal-ink)}
 <button class="dashboard-nav sidebar-action" type="button" id="sidebarRefreshBalance"><span>↻</span> Refresh Balance</button>
 <button class="dashboard-nav sidebar-action" type="button" id="sidebarTransactionHistory"><span>▤</span> Transaction History</button>
 <button class="dashboard-nav sidebar-action" type="button" id="sidebarCommissionSummary"><span>₹</span> Commission Summary</button>
-<a class="dashboard-nav" href="#serviceAgent" id="sidebarHelpAssistant"><span>✦</span> Help Assistant</a>
-<a class="dashboard-nav" href="https://wa.me/919346551871" target="_blank" rel="noopener"><span>☎</span> Support</a>
+<a class="dashboard-nav" href="#serviceAgent"><span>✦</span> Help Assistant</a>
+<a class="dashboard-nav" href="#dashboardSupport"><span>☎</span> Support</a>
 <div class="sidebar-note"><b>2,558 Services</b><small>All India • 36 States & UTs</small></div>
 </aside>
 <div class="dashboard-main">
@@ -236,7 +236,13 @@ body{background:#eef3f8;color:var(--portal-ink)}
 <div class="otp-row"><button type="button" id="sendPartnerOtp">Send Email OTP</button><label>Email OTP<input id="partnerOtp" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="6-digit OTP"></label><button type="button" id="verifyPartnerOtp">Verify OTP</button><span id="partnerOtpStatus" aria-live="polite"></span></div>
 <p>Registration fee: <b id="partnerFee">₹299</b>. Email verification is required before continuing to payment.</p>
 <button class="primary" type="submit" id="partnerContinue" disabled>Verify & Continue to Payment</button>
-<p id="partnerRegisterMessage" aria-live="polite"></p></form></dialog>
+<p id="partnerRegisterMessage" aria-live="polite"></p></form></dialog><dialog id="homeWelcomeDialog" class="home-welcome-dialog" aria-label="Welcome to NISAR Digital Services">
+<button class="close" id="closeHomeWelcome" type="button" aria-label="Close welcome popup">×</button>
+<div class="home-welcome-slides">
+<img id="homeWelcomeSlide" src="./main-welcome-new.png" alt="Welcome to NISAR Digital Services">
+</div>
+<div class="home-welcome-dots" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+</dialog>
 <dialog id="partnerWelcomeDialog" class="partner-welcome-dialog" aria-labelledby="partnerWelcomeTitle">
 <button class="close" id="closePartnerWelcome" type="button" aria-label="Close welcome message">×</button>
 <img class="popup-awareness-image" src="./FRAUD-AWARENESS.png" alt="NISAR Digital Services Fraud Awareness poster for Retailer and Distributor partners"><span class="eyebrow">NISAR DIGITAL SERVICES • PARTNER AREA</span>
@@ -249,10 +255,20 @@ body{background:#eef3f8;color:var(--portal-ink)}
 
 <script src="app.js"></script><script src="location-dropdowns.js?v=12"></script><script src="announcements.js" defer></script><button type="button" class="agent-launcher" id="agentLauncher" aria-label="Open NISAR AI Agent" aria-controls="serviceAgent" aria-expanded="false"><img class="agent-avatar" src="nisar-ai-agent.png" alt="NISAR AI Agent"><span class="agent-launcher-label">NISAR AI Agent</span></button>\n<script>
 (()=> {
+ const homeDialog=document.getElementById('homeWelcomeDialog');
+ const homeImage=document.getElementById('homeWelcomeSlide');
  const brandImage=document.getElementById('brandHeadingSlide');
- const slides=['./main-welcome-new.png','./home-popup-slide-1.png','./home-popup-slide-2.png','./home-popup-slide-3.png','./home-popup-slide-4.png','./home-popup-slide-5.png'];
- let index=0;
- if(brandImage){brandImage.src=slides[0];window.setInterval(()=>{index=(index+1)%slides.length;brandImage.src=slides[index];},2000);}
+ const homeSlides=['./main-welcome-new.png','./home-popup-slide-1.png','./home-popup-slide-2.png','./home-popup-slide-3.png','./home-popup-slide-4.png','./home-popup-slide-5.png'];
+ const brandSlides=['./brand-heading-slide-1.png','./brand-heading-slide-2.png','./brand-heading-slide-3.png','./brand-heading-slide-4.png','./brand-heading-slide-5.png'];
+ let homeIndex=0,brandIndex=0;
+ const dots=[...document.querySelectorAll('.home-welcome-dots span')];
+ function showHomeSlide(){if(homeImage)homeImage.src=homeSlides[homeIndex];dots.forEach((d,i)=>d.classList.toggle('active',i===homeIndex));}
+ document.getElementById('closeHomeWelcome')?.addEventListener('click',()=>homeDialog?.close());
+ homeDialog?.addEventListener('click',e=>{if(e.target===homeDialog)homeDialog.close();});
+ if(homeDialog){try{homeDialog.showModal();}catch{homeDialog.setAttribute('open','');}}
+ showHomeSlide();
+ window.setInterval(()=>{homeIndex=(homeIndex+1)%homeSlides.length;showHomeSlide();},2000);
+ window.setInterval(()=>{brandIndex=(brandIndex+1)%brandSlides.length;if(brandImage)brandImage.src=brandSlides[brandIndex];},2000);
 })();
 </script>
 </body></html>

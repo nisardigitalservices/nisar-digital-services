@@ -5,7 +5,7 @@ const catalog=require('./services.json'),pvcCatalog=require('./pvc-catalog.json'
 app.use(cors());app.use(express.json({limit:'4mb'}));
 if(!process.env.DATABASE_URL) console.warn('WARNING: DATABASE_URL missing; API will not start.');
 const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_URL?{rejectUnauthorized:false}:false,max:5,idleTimeoutMillis:30000,connectionTimeoutMillis:15000});
-const defaults={partners:[],wallet:{requests:[],wallets:{},commissionBalances:{},history:[],pvcFormFeesPaid:{}},services:[],resets:[],catalog:[],emailOtps:[],pvcOrders:[],documentEntries:[],documentFeesPaid:{},announcements:[]};
+const defaults={partners:[],wallet:{requests:[],wallets:{},commissionBalances:{},history:[],pvcFormFeesPaid:{}},services:[],resets:[],catalog:[],emailOtps:[],pvcOrders:[],documentEntries:[],documentFeesPaid:{},announcements:[],feedback:[]};
 function pvcAadhaarKey(){const v=String(process.env.PVC_AADHAAR_ENCRYPTION_KEY||'');if(!/^[0-9a-fA-F]{64}$/.test(v))throw new Error('PVC_AADHAAR_ENCRYPTION_KEY must be a 64-character hex key.');return Buffer.from(v,'hex');}
 function encryptAadhaar(value){const iv=crypto.randomBytes(12),cipher=crypto.createCipheriv('aes-256-gcm',pvcAadhaarKey(),iv);const data=Buffer.concat([cipher.update(value,'utf8'),cipher.final()]);return {iv:iv.toString('base64'),tag:cipher.getAuthTag().toString('base64'),data:data.toString('base64')};}
 function decryptAadhaar(box){const decipher=crypto.createDecipheriv('aes-256-gcm',pvcAadhaarKey(),Buffer.from(box.iv,'base64'));decipher.setAuthTag(Buffer.from(box.tag,'base64'));return Buffer.concat([decipher.update(Buffer.from(box.data,'base64')),decipher.final()]).toString('utf8');}
@@ -471,6 +471,29 @@ app.post('/api/document-services/submit',partnerAuth,async(q,s)=>{
 app.get('/api/document-services/history',partnerAuth,async(q,s)=>{try{const rows=await getState('documentEntries');const entries=(Array.isArray(rows)?rows:[]).filter(x=>x.partnerId===q.partner.partnerId).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))).slice(0,100).map(x=>({reference:x.reference,kind:x.kind,amount:x.amount,balanceAfterPayment:x.balanceAfterPayment,commission:x.commission??2,commissionBalanceAfterPayment:x.commissionBalanceAfterPayment,createdAt:x.createdAt,photoIncluded:!!x.photoIncluded,template:x.template,color:x.color,editAvailable:!x.editUsed}));s.set('Cache-Control','no-store');s.json({entries});}catch(e){s.status(500).json({message:'Could not load document history.'});}});
 app.get('/api/document-services/:reference',partnerAuth,async(q,s)=>{try{const rows=await getState('documentEntries');const x=(Array.isArray(rows)?rows:[]).find(v=>v.reference===q.params.reference&&v.partnerId===q.partner.partnerId);if(!x)return s.status(404).json({message:'Document entry not found.'});s.set('Cache-Control','no-store');s.json({entry:{reference:x.reference,kind:x.kind,fullName:x.fullName||'',details:x.details||{},photoData:x.photoData||'',photoIncluded:!!x.photoIncluded,editAvailable:!x.editUsed,template:x.template||1,color:x.color||'pink',amount:x.amount,createdAt:x.createdAt}});}catch(e){s.status(500).json({message:'Could not load document details.'});}});
 app.put('/api/document-services/:reference',partnerAuth,async(q,s)=>{try{const b=q.body||{},name=String(b.fullName||'').trim();if(name.length<2)return s.status(400).json({message:'Customer full name is required.'});const details=b.details&&typeof b.details==='object'&&!Array.isArray(b.details)?b.details:{};const photo=String(b.photoData||'');if(photo&&!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(photo))return s.status(400).json({message:'Invalid photo.'});if(photo.length>1800000)return s.status(413).json({message:'Photo is too large.'});let found=false,alreadyUsed=false;await updateState('documentEntries',rows=>(Array.isArray(rows)?rows:[]).map(x=>{if(x.reference===q.params.reference&&x.partnerId===q.partner.partnerId){found=true;if(x.editUsed){alreadyUsed=true;return x;}x.fullName=name;x.details=details;x.photoData=photo;x.photoIncluded=!!photo;x.template=Number(b.template)||1;x.color=String(b.color||'pink');x.editUsed=true;x.editUsedAt=new Date().toISOString();x.updatedAt=x.editUsedAt;}return x;}));if(!found)return s.status(404).json({message:'Document entry not found.'});if(alreadyUsed)return s.status(409).json({message:'This entry has already used its one allowed edit. A new entry and applicable charges are required for further changes.'});s.json({message:'One-time edit saved. Download the updated PDF now; further edits require a new paid entry.'});}catch(e){s.status(500).json({message:'Could not save document changes.'});}});
+
+// Public live partner counts and verified partner feedback.
+app.get('/api/public/partner-stats',async(q,s)=>{try{
+ const partners=await getPartners(),approved=(Array.isArray(partners)?partners:[]).filter(p=>String(p.status||'').toLowerCase()==='approved');
+ const retailers=approved.filter(p=>String(p.role||p.partnerType||'').toLowerCase()==='retailer').length;
+ const distributors=approved.filter(p=>String(p.role||p.partnerType||'').toLowerCase()==='distributor').length;
+ s.set('Cache-Control','no-store');s.json({total:approved.length,retailers,distributors});
+}catch(e){s.status(500).json({message:'Could not load partner counts.'})}});
+app.get('/api/public/feedback',async(q,s)=>{try{
+ const rows=await getState('feedback');const items=(Array.isArray(rows)?rows:[]).slice().sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))).slice(0,100);
+ const safeItems=items.map(x=>({...x,maskedPartnerId:String(x.partnerId||'').length>4?'••••'+String(x.partnerId).slice(-4):'••••'}));s.set('Cache-Control','no-store');s.json({items:safeItems});
+}catch(e){s.status(500).json({message:'Could not load feedback.'})}});
+app.post('/api/partner/feedback',partnerAuth,async(q,s)=>{try{
+ const rating=Number(q.body?.rating),message=String(q.body?.message||'').trim().replace(/<[^>]*>/g,'').slice(0,500);
+ if(!Number.isInteger(rating)||rating<1||rating>5)return s.status(400).json({message:'Choose a rating from 1 to 5.'});
+ if(message.length<8)return s.status(400).json({message:'Feedback must contain at least 8 characters.'});
+ const p=q.partner,role=String(p.role||p.partnerType||'').toLowerCase();
+ if(!['retailer','distributor'].includes(role))return s.status(403).json({message:'Only approved Retailer and Distributor partners can submit feedback.'});
+ const item={id:crypto.randomUUID(),partnerId:p.partnerId,partnerName:String(p.name||p.fullName||'Partner').slice(0,80),role:role==='retailer'?'Retailer':'Distributor',rating,message,createdAt:new Date().toISOString()};
+ await updateState('feedback',rows=>{const list=Array.isArray(rows)?rows:[];const previous=list.findIndex(x=>x.partnerId===p.partnerId);if(previous>=0)list.splice(previous,1);list.unshift(item);return list.slice(0,1000)});
+ s.status(201).json({message:'Thank you. Your feedback is now live.',item});
+}catch(e){console.error('Partner feedback failed:',e);s.status(500).json({message:'Could not save feedback.'})}});
+
 app.use('/api',(q,s)=>s.status(404).json({message:'API route not found'}));app.use((e,q,s,n)=>{console.error(e);s.status(500).json({message:'Internal server error'})});
 const PORT=process.env.PORT||3000;
 initDb().then(()=>app.listen(PORT,()=>console.log('NISAR API connected to PostgreSQL and listening on '+PORT))).catch(e=>{console.error('Database initialization failed:',e.message);process.exit(1)});

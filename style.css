@@ -381,3 +381,15 @@ body:has(#servicesPanel:not([hidden])) #dashboardSupport{display:none!important}
 .heroMark.brand-heading-carousel{padding:0;overflow:hidden;width:min(360px,100%);border:1px solid #ffffff55;border-radius:18px;background:#fff;flex:0 1 360px}
 .brand-heading-carousel img{display:block;width:100%;height:auto;aspect-ratio:3/1;object-fit:cover}
 @media(max-width:640px){.home-welcome-dialog{width:96vw}.heroMark.brand-heading-carousel{width:100%;max-width:100%;flex-basis:100%}}
+
+
+/* Main website hero carousel: full-width inside the blue frame. */
+.hero{box-sizing:border-box;width:calc(100% - 28px);max-width:1500px;margin:16px auto 22px;padding:18px 18px 20px;gap:12px;overflow:hidden;border:0}
+.heroMark.brand-heading-carousel{display:block;box-sizing:border-box;width:100%;max-width:100%;flex:0 0 100%;height:clamp(170px,30vw,390px);padding:0;margin:0 auto 4px;border:1px solid rgba(255,255,255,.55);border-radius:14px;background:#0c355d;overflow:hidden}
+.brand-heading-carousel img{display:block;width:100%;height:100%;aspect-ratio:auto;object-fit:contain;background:#0c355d}
+.hero-copy-compact{width:100%;margin:0;text-align:center}
+.hero-copy-compact .stats{justify-content:center;margin:0 auto}
+.hero .nds-announcement-ticker{width:100%;max-width:100%;margin:4px auto 0}
+@media(max-width:640px){.hero{width:calc(100% - 20px);margin:10px auto 16px;padding:12px 10px 14px;border-radius:14px}.heroMark.brand-heading-carousel{height:clamp(165px,48vw,260px);border-radius:10px}.hero-copy-compact .stats{gap:16px}}
+/* Main home welcome popup is intentionally disabled; partner dashboard welcome remains unchanged. */
+#homeWelcomeDialog{display:none!important}

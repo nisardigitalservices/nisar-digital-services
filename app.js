@@ -345,15 +345,8 @@ for(const role of ['Retailer','Distributor']){
 let ndsReviewIndex=0;
 let ndsLiveReviews=[];
 function ndsRotateReview(){
- const live=ndsLiveReviews.slice(0,100);
- const pool=[];
- if(live.length){
-  // Keep verified new partner feedback prominent in the same rotating highlight.
-  const sampleStep=Math.max(1,Math.floor(ndsReviewItems.length/Math.max(1,live.length)));
-  live.forEach((item,index)=>{pool.push(item);const sample=ndsReviewItems[(ndsReviewIndex+index*sampleStep)%ndsReviewItems.length];if(sample)pool.push(sample);});
- }else{
-  pool.push(...ndsReviewItems);
- }
+ // Play every illustrative sample first; append real partner feedback only after the sample queue finishes.
+ const pool=[...ndsReviewItems,...ndsLiveReviews];
  if(!pool.length)return;
  const item=pool[ndsReviewIndex%pool.length];ndsReviewIndex++;
  document.querySelectorAll('[data-nds-reviews]').forEach(section=>{
@@ -380,7 +373,10 @@ async function ndsLoadFeedback(section){
 }
 document.addEventListener('DOMContentLoaded',()=>{
  const agentLauncher=document.getElementById('agentLauncher'),agentPanel=document.getElementById('serviceAgent');
- if(agentLauncher&&agentPanel){agentLauncher.addEventListener('click',()=>{const opening=agentPanel.hidden;agentPanel.hidden=!opening;agentLauncher.setAttribute('aria-expanded',String(opening));});}
+ const helpAssistantLink=document.getElementById('sidebarHelpAssistant');
+ const openAgent=()=>{if(!agentPanel)return;agentPanel.hidden=false;agentLauncher?.setAttribute('aria-expanded','true');agentPanel.scrollIntoView({behavior:'smooth',block:'start'});setTimeout(()=>document.getElementById('agentQuestion')?.focus({preventScroll:true}),350);};
+ if(agentLauncher&&agentPanel){agentLauncher.addEventListener('click',()=>{const opening=agentPanel.hidden;agentPanel.hidden=!opening;agentLauncher.setAttribute('aria-expanded',String(opening));if(opening)agentPanel.scrollIntoView({behavior:'smooth',block:'start'});});}
+ if(helpAssistantLink){helpAssistantLink.addEventListener('click',ev=>{ev.preventDefault();openAgent();});}
  document.querySelectorAll('.nds-gallery-track').forEach(track=>{const galleryImages=[...track.querySelectorAll('img')];if(!galleryImages.length)return;let galleryIndex=0;galleryImages.forEach((img,i)=>img.classList.toggle('is-active',i===0));setInterval(()=>{galleryImages[galleryIndex].classList.remove('is-active');galleryIndex=(galleryIndex+1)%galleryImages.length;galleryImages[galleryIndex].classList.add('is-active');},1000);});
  ndsLoadPartnerStats();ndsRotateReview();setInterval(ndsLoadPartnerStats,10000);setInterval(ndsRotateReview,1000);
  const sections=[...document.querySelectorAll('[data-nds-reviews]')];

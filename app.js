@@ -335,17 +335,18 @@ const ndsReviewParts={
  }
 };
 const ndsReviewItems=[];
-for(const role of ['Retailer','Distributor']){
+// Exactly 99 clearly labelled illustrative samples are shown before verified live feedback.
+for(let i=0;i<99;i++){
+ const role=i%2===0?'Retailer':'Distributor';
  const parts=ndsReviewParts[role];
- for(let i=0;i<520;i++){
-  const message=parts.open[i%10]+' '+parts.detail[Math.floor(i/10)%10]+'. '+parts.end[Math.floor(i/100)%6];
-  ndsReviewItems.push({role,message});
- }
+ const n=Math.floor(i/2);
+ const message=parts.open[n%10]+' '+parts.detail[Math.floor(n/10)%10]+'. '+parts.end[Math.floor(n/50)%6];
+ ndsReviewItems.push({role,message,isLive:false});
 }
 let ndsReviewIndex=0;
 let ndsLiveReviews=[];
 function ndsRotateReview(){
- // Play every illustrative sample first; append real partner feedback only after the sample queue finishes.
+ // Cycle through all 99 sample highlights first, then every verified partner submission.
  const pool=[...ndsReviewItems,...ndsLiveReviews];
  if(!pool.length)return;
  const item=pool[ndsReviewIndex%pool.length];ndsReviewIndex++;
@@ -361,15 +362,14 @@ async function ndsLoadPartnerStats(){
  }catch{}
 }
 async function ndsLoadFeedback(section){
- const host=section.querySelector('[data-review-list]');if(!host)return;
- try{const r=await fetch(API_BASE+'/api/public/feedback',{cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();host.replaceChildren();
-  if(Array.isArray(d.items)){ndsLiveReviews=d.items.map(item=>({message:String(item.message||''),role:String(item.role||'Partner'),partnerName:String(item.partnerName||'Registered partner'),isLive:true})).filter(item=>item.message);} ndsReviewIndex=0;ndsRotateReview();
-  if(!Array.isArray(d.items)||!d.items.length){const p=document.createElement('p');p.textContent='No verified partner feedback has been submitted yet. Approved partners can share their experience below.';host.append(p);return}
-  d.items.forEach(item=>{const card=document.createElement('article');card.className='nds-review-card';const stars=document.createElement('div');stars.className='nds-review-stars';stars.textContent='★'.repeat(Math.max(0,Math.min(5,Number(item.rating)||0)) )+'☆'.repeat(5-Math.max(0,Math.min(5,Number(item.rating)||0)));
-   const quote=document.createElement('p');quote.textContent=item.message;const by=document.createElement('small');by.textContent='— '+String(item.partnerName||'Partner')+', '+String(item.role||'Partner')+' • ID '+String(item.maskedPartnerId||'••••');const date=document.createElement('time');date.textContent=item.createdAt?new Date(item.createdAt).toLocaleDateString():'';
-   card.append(stars,quote,by,date);host.append(card);
-  });
- }catch{host.textContent='Verified partner feedback is temporarily unavailable.'}
+ try{
+  const r=await fetch(API_BASE+'/api/public/feedback',{cache:'no-store'});if(!r.ok)throw Error();
+  const d=await r.json();
+  if(Array.isArray(d.items)){
+   ndsLiveReviews=d.items.map(item=>({message:String(item.message||''),role:String(item.role||'Partner'),partnerName:String(item.partnerName||'Registered partner'),isLive:true})).filter(item=>item.message);
+   // Keep the current ticker position so refreshing feedback never restarts the sample sequence.
+  }
+ }catch{}
 }
 document.addEventListener('DOMContentLoaded',()=>{
  const agentLauncher=document.getElementById('agentLauncher'),agentPanel=document.getElementById('serviceAgent');

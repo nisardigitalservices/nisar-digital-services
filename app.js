@@ -256,7 +256,7 @@ if(savedPartnerToken){
  try{const session=await request('/api/partner/me');showDashboard(session.partner);}
  catch(err){token='';partner=null;sessionStorage.removeItem('nds_partner_token');localStorage.removeItem('nds_partner_token');showGate();}
 }else{token='';partner=null;showGate();}
-showFraudAwareness();}
+}
 
 /* Main portal language UI: translates visible fixed interface copy; service records/API data are preserved. */
 const ndsLanguageCopy={

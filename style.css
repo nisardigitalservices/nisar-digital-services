@@ -325,3 +325,7 @@ body{background:var(--nds-bg)}
 .nds-sample-note{padding:11px 14px;margin:12px 0;border-radius:10px;background:#f1f6fb;color:#536b83;font-size:13px;line-height:1.5}
 .nds-real-feedback-title{margin:20px 0 12px;color:#203d5a}
 .nds-feedback-form{margin-top:22px}
+
+/* AI assistant launcher placed directly below the PVC Cards entry */
+.agent-launcher{display:flex;align-items:center;justify-content:center;gap:9px;width:min(900px,calc(100% - 32px));margin:12px auto 22px;padding:13px 18px;border:1px solid #cbdcf0;border-radius:12px;background:#155fc6;color:#fff;font-weight:800;font-size:15px;cursor:pointer;box-shadow:0 5px 16px #155fc622}
+.agent-launcher span{font-size:21px}.agent-widget[hidden]{display:none!important}

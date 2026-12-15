@@ -343,11 +343,13 @@ for(const role of ['Retailer','Distributor']){
  }
 }
 let ndsReviewIndex=0;
+let ndsLiveReviews=[];
 function ndsRotateReview(){
- const item=ndsReviewItems[ndsReviewIndex%ndsReviewItems.length];ndsReviewIndex++;
+ const pool=ndsLiveReviews.length?ndsLiveReviews.concat(ndsReviewItems):ndsReviewItems;
+ const item=pool[ndsReviewIndex%pool.length];ndsReviewIndex++;
  document.querySelectorAll('[data-nds-reviews]').forEach(section=>{
   const msg=section.querySelector('[data-review-message]'),by=section.querySelector('[data-review-by]');
-  if(msg)msg.textContent=item.message;if(by)by.textContent=item.role+' • Illustrative example';
+  if(msg)msg.textContent=item.message;if(by)by.textContent=item.isLive?(item.partnerName+' • '+item.role+' • Verified partner feedback'):(item.role+' • Illustrative example');
  });
 }
 async function ndsLoadPartnerStats(){
@@ -358,6 +360,7 @@ async function ndsLoadPartnerStats(){
 async function ndsLoadFeedback(section){
  const host=section.querySelector('[data-review-list]');if(!host)return;
  try{const r=await fetch(API_BASE+'/api/public/feedback',{cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();host.replaceChildren();
+  if(Array.isArray(d.items)){ndsLiveReviews=d.items.map(item=>({message:String(item.message||''),role:String(item.role||'Partner'),partnerName:String(item.partnerName||'Registered partner'),isLive:true})).filter(item=>item.message);}
   if(!Array.isArray(d.items)||!d.items.length){const p=document.createElement('p');p.textContent='No verified partner feedback has been submitted yet. Approved partners can share their experience below.';host.append(p);return}
   d.items.forEach(item=>{const card=document.createElement('article');card.className='nds-review-card';const stars=document.createElement('div');stars.className='nds-review-stars';stars.textContent='★'.repeat(Math.max(0,Math.min(5,Number(item.rating)||0)) )+'☆'.repeat(5-Math.max(0,Math.min(5,Number(item.rating)||0)));
    const quote=document.createElement('p');quote.textContent=item.message;const by=document.createElement('small');by.textContent='— '+String(item.partnerName||'Partner')+', '+String(item.role||'Partner')+' • ID '+String(item.maskedPartnerId||'••••');const date=document.createElement('time');date.textContent=item.createdAt?new Date(item.createdAt).toLocaleDateString():'';
@@ -366,6 +369,8 @@ async function ndsLoadFeedback(section){
  }catch{host.textContent='Verified partner feedback is temporarily unavailable.'}
 }
 document.addEventListener('DOMContentLoaded',()=>{
+ const agentLauncher=document.getElementById('agentLauncher'),agentPanel=document.getElementById('serviceAgent');
+ if(agentLauncher&&agentPanel){agentLauncher.addEventListener('click',()=>{const opening=agentPanel.hidden;agentPanel.hidden=!opening;agentLauncher.setAttribute('aria-expanded',String(opening));if(opening)agentPanel.scrollIntoView({behavior:'smooth',block:'nearest'});});}
  ndsLoadPartnerStats();ndsRotateReview();setInterval(ndsLoadPartnerStats,10000);setInterval(ndsRotateReview,1000);
  const sections=[...document.querySelectorAll('[data-nds-reviews]')];
  sections.forEach(section=>{

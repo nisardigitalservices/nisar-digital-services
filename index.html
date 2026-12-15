@@ -101,13 +101,8 @@ body{background:#eef3f8;color:var(--portal-ink)}
  <div><span class="eyebrow">PRINT & DELIVERY SERVICE</span><h2>PVC CARDS</h2><p>Order high-quality printed PVC identity, health, ration, welfare and student cards.</p></div>
  <button class="primary" type="button" id="openPvcIntro">Open PVC Card Delivery</button>
 </section>
-<button type="button" class="agent-launcher" id="agentLauncher" aria-controls="serviceAgent" aria-expanded="false"><span aria-hidden="true">🤖</span> NISAR AI Assistant</button>
-<section class="agent-widget" id="serviceAgent" hidden aria-label="NISAR service help assistant">
-  <div class="agent-head"><div><b> NISAR Service Assistant</b><small>Ask about services, documents, fees or application links</small></div><button type="button" id="agentClear" aria-label="Clear chat">Clear</button></div>
-  <div class="agent-messages" id="agentMessages" aria-live="polite"><div class="agent-bubble agent-bot">Namaste! I can help you find a service and share basic service information. Please do not send Aadhaar numbers, OTPs, passwords or bank details.</div></div>
-  <form class="agent-form" id="agentForm"><input id="agentQuestion" maxlength="240" placeholder="Ask about any government or digital service..." autocomplete="off" required><button class="primary" type="submit">Send</button></form>
-  <a class="agent-human" href="https://wa.me/919346551871" target="_blank" rel="noopener">Need a human agent? Chat on WhatsApp</a>
-</section>
+
+
 <section class="pvc-workspace" id="pvcWorkspace" hidden>
  <div class="pvc-heading"><div><span class="eyebrow">PVC PRINTING & DELIVERY</span><h2>All PVC Card Orders</h2><p>Choose a card category and place an order for your customer.</p></div><button type="button" class="secondary" id="pvcBackToServices">Back to Services</button></div>
  <div class="pvc-price-strip"><b>₹300 per PVC card</b><span>₹2 commission per card for the logged-in partner</span><span>₹200 one-time form activation</span></div>
@@ -151,7 +146,41 @@ body{background:#eef3f8;color:var(--portal-ink)}
  </div>
 </section>
 
+<section class="panel nds-trust-panel" id="trustedUsers-dashboard" data-nds-counts>
+ <div class="heading"><div><span class="eyebrow">OUR GROWING NETWORK</span><h2>Trusted by Real Retailers &amp; Distributors</h2><p>Live partner ID counts. New approved registrations update automatically.</p></div></div>
+ <div class="nds-trust-stats"><article><strong data-count="total">1,030</strong><span>Registered Partner IDs</span></article><article><strong data-count="retailers">510</strong><span>Retailers</span></article><article><strong data-count="distributors">520</strong><span>Distributors</span></article></div>
+</section>
+<section class="panel nds-reviews" id="partnerReviews-dashboard" data-nds-reviews>
+ <div class="heading"><div><span class="eyebrow">PARTNER EXPERIENCES</span><h2>Retailer &amp; Distributor Feedback</h2><p>Partner experience highlights and feedback from registered partners.</p></div></div>
+ <div class="nds-sample-note">Illustrative review examples are shown in the automatic highlight ticker. Verified partner submissions appear separately below.</div>
+ <div class="nds-review-ticker" aria-live="polite"><article class="nds-review-card"><div class="nds-review-stars">★★★★★</div><p data-review-message>Retailer services and application tracking are convenient to manage from one place.</p><small data-review-by>Retailer • Illustrative example</small></article></div>
+ <h3 class="nds-real-feedback-title">Feedback submitted by registered partners</h3>
+ <div data-review-list class="nds-review-list"><p>Loading verified partner feedback…</p></div>
+ <form data-feedback-form class="nds-feedback-form">
+  <h3>Share Your Experience</h3><p>Log in with your approved Retailer or Distributor ID to submit feedback. Your partner name and ID are attached to your review.</p>
+  <label>Rating <select name="rating" required><option value="5">★★★★★ — Excellent</option><option value="4">★★★★☆ — Very good</option><option value="3">★★★☆☆ — Good</option><option value="2">★★☆☆☆ — Fair</option><option value="1">★☆☆☆☆ — Poor</option></select></label>
+  <label>Your feedback <textarea name="message" required minlength="8" maxlength="500" placeholder="Write about your experience with NISAR DIGITAL SERVICES…"></textarea></label>
+  <button class="primary" type="submit">Submit Feedback</button><p data-feedback-status role="status"></p>
+ </form>
+</section>
+
+<section class="nds-location-gallery" id="nisarLocationGallery-dashboard">
+ <div class="heading"><div><span class="eyebrow">OUR SERVICE CENTER</span><h2>Visit NISAR DIGITAL SERVICES</h2><p>Our digital service center at Nadimithurakapalli, Madithadu.</p></div>
+ <a class="primary" href="https://maps.app.goo.gl/dd9qDnXL8bXGmHLP7" target="_blank" rel="noopener">View Location on Google Maps</a></div>
+ <div class="nds-gallery-track" aria-label="NISAR service center photos">
+  <img src="nisar-center-1.png" alt="NISAR CSC and Mee Seva service center exterior, view one">
+  <img src="nisar-center-2.png" alt="NISAR CSC and Mee Seva service center exterior, view two">
+  <img src="nisar-center-3.png" alt="NISAR CSC and Mee Seva service center exterior, view three">
+ </div>
+</section>
+<section class="support nds-contact" id="dashboardSupport-partner"><div><h2>Contact Details</h2><p><b>NISAR DIGITAL SERVICES</b><br><b>Office Address:</b> Nadimithurakapalli, Madithadu, T. Sundupalli, YSR Kadapa, Andhra Pradesh – 516129</p><p>Phone: <a href="tel:+919346551871">9346551871</a><br>Email: <a href="mailto:N.T.TAME.NISU.IN@GMAIL.COM">N.T.TAME.NISU.IN@GMAIL.COM</a></p></div><a class="primary" href="https://wa.me/919346551871" target="_blank" rel="noopener">Message NISAR on WhatsApp</a></section>
 </div></div></section>
+<section class="agent-widget" id="serviceAgent" hidden aria-label="NISAR service help assistant">
+  <div class="agent-head"><div><b> NISAR Service Assistant</b><small>Ask about services, documents, fees or application links</small></div><button type="button" id="agentClear" aria-label="Clear chat">Clear</button></div>
+  <div class="agent-messages" id="agentMessages" aria-live="polite"><div class="agent-bubble agent-bot">Namaste! I can help you find a service and share basic service information. Please do not send Aadhaar numbers, OTPs, passwords or bank details.</div></div>
+  <form class="agent-form" id="agentForm"><input id="agentQuestion" maxlength="240" placeholder="Ask about any government or digital service..." autocomplete="off" required><button class="primary" type="submit">Send</button></form>
+  <a class="agent-human" href="https://wa.me/919346551871" target="_blank" rel="noopener">Need a human agent? Chat on WhatsApp</a>
+</section>
 <div class="recharge-modal" id="rechargeModal" hidden role="dialog" aria-modal="true" aria-label="Wallet Recharge Application">
  <div class="recharge-modal-card"><div class="recharge-modal-head"><strong>Wallet Recharge Application</strong><button type="button" id="closeRechargeModal">✕</button></div><iframe src="recharge.html" title="Wallet Recharge Application"></iframe></div>
 </div>
@@ -161,7 +190,7 @@ body{background:#eef3f8;color:var(--portal-ink)}
 
 
 
-<section class="support nds-contact" id="dashboardSupport"><div><h2>Contact Details</h2><p><b>NISAR DIGITAL SERVICES</b><br>Nadimithurakapalli, Madithadu, T. Sundupalli, YSR Kadapa, Andhra Pradesh – 516129</p><p>Phone: <a href="tel:+919346551871">9346551871</a><br>Email: <a href="mailto:N.T.TAME.NISU.IN@GMAIL.COM">N.T.TAME.NISU.IN@GMAIL.COM</a></p></div><a class="primary" href="https://wa.me/919346551871" target="_blank" rel="noopener">Message NISAR on WhatsApp</a></section>
+
 <section class="panel nds-trust-panel" id="trustedUsers-portal" data-nds-counts>
  <div class="heading"><div><span class="eyebrow">OUR GROWING NETWORK</span><h2>Trusted by Real Retailers &amp; Distributors</h2><p>Live partner ID counts. New approved registrations update automatically.</p></div></div>
  <div class="nds-trust-stats"><article><strong data-count="total">1,030</strong><span>Registered Partner IDs</span></article><article><strong data-count="retailers">510</strong><span>Retailers</span></article><article><strong data-count="distributors">520</strong><span>Distributors</span></article></div>
@@ -179,6 +208,17 @@ body{background:#eef3f8;color:var(--portal-ink)}
   <button class="primary" type="submit">Submit Feedback</button><p data-feedback-status role="status"></p>
  </form>
 </section>
+
+<section class="nds-location-gallery" id="nisarLocationGallery">
+ <div class="heading"><div><span class="eyebrow">OUR SERVICE CENTER</span><h2>Visit NISAR DIGITAL SERVICES</h2><p>Our digital service center at Nadimithurakapalli, Madithadu.</p></div>
+ <a class="primary" href="https://maps.app.goo.gl/dd9qDnXL8bXGmHLP7" target="_blank" rel="noopener">View Location on Google Maps</a></div>
+ <div class="nds-gallery-track" aria-label="NISAR service center photos">
+  <img src="nisar-center-1.png" alt="NISAR CSC and Mee Seva service center exterior, view one">
+  <img src="nisar-center-2.png" alt="NISAR CSC and Mee Seva service center exterior, view two">
+  <img src="nisar-center-3.png" alt="NISAR CSC and Mee Seva service center exterior, view three">
+ </div>
+</section>
+<section class="support nds-contact" id="dashboardSupport"><div><h2>Contact Details</h2><p><b>NISAR DIGITAL SERVICES</b><br><b>Office Address:</b> Nadimithurakapalli, Madithadu, T. Sundupalli, YSR Kadapa, Andhra Pradesh – 516129</p><p>Phone: <a href="tel:+919346551871">9346551871</a><br>Email: <a href="mailto:N.T.TAME.NISU.IN@GMAIL.COM">N.T.TAME.NISU.IN@GMAIL.COM</a></p></div><a class="primary" href="https://wa.me/919346551871" target="_blank" rel="noopener">Message NISAR on WhatsApp</a></section>
 </main><footer>NISAR DIGITAL SERVICES • All India Government &amp; Digital Services Portal • No banking services</footer>
 <dialog id="applyDialog"><button class="close" id="close" type="button" aria-label="Close form">×</button><span class="eyebrow">SERVICE REQUEST</span><h2 id="applyName">Apply for service</h2><p id="applyCategory"></p><form id="applyForm"><label>Customer full name<input name="name" placeholder="Customer full name" required maxlength="80"></label><label>Customer mobile number<input name="mobile" placeholder="10-digit customer mobile" required pattern="[0-9]{10}" inputmode="numeric"></label>
 <label>Partner ID<input name="partnerIdDisplay" id="applyPartnerId" readonly></label>
@@ -213,4 +253,4 @@ body{background:#eef3f8;color:var(--portal-ink)}
 <button class="close fraud-awareness-close" id="closeFraudAwareness" type="button" aria-label="Close fraud awareness notice">×</button>
 <div class="fraud-awareness-content"><img class="popup-awareness-image" src="./consumer-affairs-fraud-awareness.png" alt="Consumer Affairs public awareness poster about digital scams and fraudulent practices"><div class="popup-awareness-description"><span class="eyebrow">IMPORTANT SECURITY NOTICE</span><h2 id="fraudAwarenessTitle">FRAUD AWARENESS – STAY ALERT, STAY SAFE</h2><p>Never share your Login ID, Password, OTP or PIN with anyone. Never make payments to personal numbers. Beware of fake calls, WhatsApp messages and SMS. Always use the official NISAR DIGITAL SERVICES website and contact only the official Helpdesk for support.</p><p class="fraud-awareness-note">Your security is our priority!</p><button class="primary" id="acknowledgeFraudAwareness" type="button">I Understand — Continue</button></div></div>
 </dialog>
-<script src="app.js"></script><script src="location-dropdowns.js?v=12"></script><script src="announcements.js" defer></script></body></html>
+<script src="app.js"></script><script src="location-dropdowns.js?v=12"></script><script src="announcements.js" defer></script><button type="button" class="agent-launcher" id="agentLauncher" aria-label="Open NISAR AI Agent" aria-controls="serviceAgent" aria-expanded="false"><img class="agent-avatar" src="nisar-ai-agent.png" alt="NISAR AI Agent"><span class="agent-launcher-label">NISAR AI Agent</span></button>\n</body></html>

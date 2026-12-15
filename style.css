@@ -326,6 +326,20 @@ body{background:var(--nds-bg)}
 .nds-real-feedback-title{margin:20px 0 12px;color:#203d5a}
 .nds-feedback-form{margin-top:22px}
 
-/* AI assistant launcher placed directly below the PVC Cards entry */
-.agent-launcher{display:flex;align-items:center;justify-content:center;gap:9px;width:min(900px,calc(100% - 32px));margin:12px auto 22px;padding:13px 18px;border:1px solid #cbdcf0;border-radius:12px;background:#155fc6;color:#fff;font-weight:800;font-size:15px;cursor:pointer;box-shadow:0 5px 16px #155fc622}
-.agent-launcher span{font-size:21px}.agent-widget[hidden]{display:none!important}
+/* Floating NISAR AI Agent launcher and compact chat panel */
+.agent-launcher{position:fixed;right:22px;bottom:24px;z-index:10020;display:flex;align-items:center;gap:9px;padding:9px 13px 9px 9px;border:2px solid #fff;border-radius:999px;background:#155fc6;color:#fff;font-weight:800;font-size:13px;cursor:pointer;box-shadow:0 6px 22px #102c5c55}
+.agent-avatar{width:48px;height:48px;display:block;object-fit:cover;border-radius:50%;background:#0d2e73;border:2px solid #fff;box-shadow:0 0 10px #21d4e8aa}
+.agent-launcher-label{white-space:nowrap}
+.agent-widget{position:fixed!important;right:22px;bottom:88px;z-index:10019;width:min(390px,calc(100vw - 28px));max-height:min(70vh,580px);margin:0!important;display:flex;flex-direction:column}
+.agent-widget[hidden]{display:none!important}
+.agent-widget .agent-messages{overflow:auto;max-height:42vh}
+@media(max-width:600px){.agent-launcher{right:12px;bottom:14px}.agent-widget{right:10px;bottom:76px}}
+
+
+/* NISAR service center photo gallery and map link */
+.nds-location-gallery{margin:24px auto;padding:24px;background:#fff;border:1px solid #dce6ef;border-radius:18px;box-shadow:0 8px 24px #173e630d}
+.nds-location-gallery .heading{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.nds-gallery-track{position:relative;overflow:hidden;margin-top:18px;border-radius:16px;background:#edf3f8;aspect-ratio:16/9}
+.nds-gallery-track img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s ease}
+.nds-gallery-track img.is-active{opacity:1}
+@media(max-width:600px){.nds-location-gallery{padding:16px}.nds-gallery-track{aspect-ratio:4/3}}

@@ -61,7 +61,7 @@ function tokenFor(id){if(!process.env.AUTH_SECRET)throw Error('AUTH_SECRET is no
 async function partnerAuth(req,res,next){try{if(!process.env.AUTH_SECRET)throw Error('AUTH_SECRET missing');const t=(req.get('authorization')||'').replace(/^Bearer\s+/i,'');const [p,sig]=t.split('.');if(!p||!sig)throw Error();const expected=crypto.createHmac('sha256',process.env.AUTH_SECRET).update(p).digest('base64url');if(sig.length!==expected.length||!crypto.timingSafeEqual(Buffer.from(sig),Buffer.from(expected)))throw Error();const x=JSON.parse(Buffer.from(p,'base64url').toString());if(x.exp<Date.now())throw Error();const partner=(await getPartners()).find(a=>a.partnerId===x.id&&a.status==='Approved');if(!partner)throw Error();req.partner=partner;next()}catch{return res.status(401).json({message:'Please login again with your approved Partner ID and password.'})}}
 function officialUrl(service){const n=String(typeof service==='string'?service:service?.name||'').toLowerCase();const configured=typeof service==='object'&&service?String(service.officialUrl||''):'';if(/^https:\/\//i.test(configured))return configured;if(/pm.?fasal|fasal bima|crop insurance/.test(n))return 'https://pmfby.gov.in/';if(/agristack|apfr|farmer registry.*andhra/.test(n))return 'https://apfr.agristack.gov.in/farmer-registry-ap/#/';if(/flight|air ticket/.test(n))return 'https://www.air.irctc.co.in/';if(/apsrtc|andhra.*bus/.test(n))return 'https://www.apsrtconline.in/oprs-web/guest/home.do?h=1';if(/tgsrtc|telangana.*bus/.test(n))return 'https://tgsrtc.telangana.gov.in/';if(/tnstc|tamil.*bus/.test(n))return 'https://www.tnstc.in/';return 'https://igod.gov.in/'}
 function feeFor(service){if(Number.isFinite(Number(service.entryCharge)))return Math.max(0,Number(service.entryCharge));return ['official-directory','official-information'].includes(String(service.linkType||''))?0:30}
-function commissionFor(role,charge,service){const r=String(role||'').trim().toLowerCase();return Number(charge)>0?(r==='retailer'?2:r==='distributor'?4:0):0}
+function commissionFor(role,charge,service){const r=String(role||'').trim().toLowerCase();return Number(charge)>0?(r==='retailer'?2:r==='distributor'?3:0):0}
 function commissionBalanceFor(d,m){return Number((d.commissionBalances||{})[String(m)]||0)}
 async function sendEmail(to,subject,textBody){
  if(!to) throw new Error('Applicant email address is missing.');
@@ -337,7 +337,7 @@ app.post('/api/pvc/orders',partnerAuth,async(q,s)=>{
  const vehicleNumber=isRc?cardNumber:String(b.vehicleNumber||'').trim().slice(0,20),retailerMobile=String(b.retailerMobile||'').replace(/\D/g,''),distributorMobile=String(b.distributorMobile||'').replace(/\D/g,'');
  if(retailerMobile&&!/^\d{10}$/.test(retailerMobile))return s.status(400).json({message:'Retailer mobile must be 10 digits.'});
  if(distributorMobile&&!/^\d{10}$/.test(distributorMobile))return s.status(400).json({message:'Distributor mobile must be 10 digits.'});
- const qty=Math.max(1,Math.min(100,Number(b.quantity)||1)),amount=300*qty,commission=2*qty,m=String(q.partner.mobile),reference='NDS-PVC-'+Date.now()+'-'+crypto.randomBytes(2).toString('hex').toUpperCase();
+ const qty=Math.max(1,Math.min(100,Number(b.quantity)||1)),amount=300*qty,commission=(String(q.partner.role).toLowerCase()==='retailer'?2:String(q.partner.role).toLowerCase()==='distributor'?3:0)*qty,m=String(q.partner.mobile),reference='NDS-PVC-'+Date.now()+'-'+crypto.randomBytes(2).toString('hex').toUpperCase();
  let order,balance=0,commissionBalance=0;const c=await pool.connect();
  try{
   await c.query('BEGIN');
@@ -347,7 +347,7 @@ app.post('/api/pvc/orders',partnerAuth,async(q,s)=>{
   wallet.wallets[m]=current-amount;wallet.commissionBalances=wallet.commissionBalances||{};wallet.commissionBalances[m]=Number(wallet.commissionBalances[m]||0)+commission;
   const serviceName=card==='OTHER PVC CARD'?String(b.otherCardName).trim():card;
   wallet.history.push({id:'PVC'+Date.now(),mobile:m,partnerId:q.partner.partnerId,amount:-amount,type:'PVC card order',serviceName,reference,status:'PVC order payment deducted',createdAt:new Date().toISOString()});
-  wallet.history.push({id:'PVCCOM'+Date.now(),mobile:m,partnerId:q.partner.partnerId,amount:commission,type:'PVC order commission credited',serviceName,reference,status:'₹2 per card credited to Commission Balance',createdAt:new Date().toISOString()});
+  wallet.history.push({id:'PVCCOM'+Date.now(),mobile:m,partnerId:q.partner.partnerId,amount:commission,type:'PVC order commission credited',serviceName,reference,status:'role-based commission credited to Commission Balance',createdAt:new Date().toISOString()});
   const or=await c.query("SELECT state_value FROM nds_app_state WHERE state_key='pvcOrders' FOR UPDATE"),orders=or.rows[0]?.state_value||[];
   order={reference,partnerId:q.partner.partnerId,partnerRole:q.partner.role,partnerMobile:m,customerName:name,fatherOrHusbandName:String(b.fatherOrHusbandName||'').trim(),customerMobile:mobile,dob,aadhaarLast4:last4,aadhaarEncrypted,cardNumber,cardName:card,otherCardName:String(b.otherCardName||'').trim(),category,village:String(b.village).trim(),postOffice:String(b.postOffice).trim(),mandal:String(b.mandal).trim(),state,district,pinCode:String(b.pinCode||'').trim(),vehicleNumber,retailerMobile,distributorMobile,quantity:qty,amount,commission,status:'Pending',refundStatus:'Not requested',receiptIssuedAt:new Date().toISOString(),createdAt:new Date().toISOString()};
   orders.push(order);await c.query("UPDATE nds_app_state SET state_value=$1::jsonb,updated_at=NOW() WHERE state_key='wallet'",[JSON.stringify(wallet)]);await c.query("UPDATE nds_app_state SET state_value=$1::jsonb,updated_at=NOW() WHERE state_key='pvcOrders'",[JSON.stringify(orders)]);await c.query('COMMIT');balance=wallet.wallets[m];commissionBalance=Number(wallet.commissionBalances[m]||0);
@@ -433,7 +433,7 @@ app.post('/api/document-services/submit',partnerAuth,async(q,s)=>{
  const b=q.body||{},kind=String(b.kind||''),fullName=String(b.fullName||'').trim();
  if(!['resume','marriage-proposal'].includes(kind))return s.status(400).json({message:'Invalid document type.'});
  if(fullName.length<2)return s.status(400).json({message:'Enter applicant full name.'});
- const idem=String(q.get('idempotency-key')||b.idempotencyKey||'').slice(0,120),reference='NDS-DOC-'+Date.now()+'-'+crypto.randomBytes(3).toString('hex').toUpperCase(),mobile=q.partner.mobile,commission=q.partner.role==='Retailer'?2:q.partner.role==='Distributor'?4:0;
+ const idem=String(q.get('idempotency-key')||b.idempotencyKey||'').slice(0,120),reference='NDS-DOC-'+Date.now()+'-'+crypto.randomBytes(3).toString('hex').toUpperCase(),mobile=q.partner.mobile,commission=String(q.partner.role).toLowerCase()==='retailer'?2:String(q.partner.role).toLowerCase()==='distributor'?3:0;
  let outcome=null,entry=null,balance=0,amount=0;
  const c=await pool.connect();try{await c.query('BEGIN');
   const wr=await c.query("SELECT state_value FROM nds_app_state WHERE state_key='wallet' FOR UPDATE"),wallet=wr.rows[0].state_value;

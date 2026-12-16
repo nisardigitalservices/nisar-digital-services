@@ -390,3 +390,16 @@ body:has(#servicesPanel:not([hidden])) #dashboardSupport{display:none!important}
 .homepage-hero .nds-announcement-ticker{order:2;width:100%;max-width:100%;margin:0;}
 @media(max-width:700px){.homepage-hero{padding:16px 14px 18px;gap:10px}.homepage-hero .hero-banner-carousel{aspect-ratio:3/2;border-radius:14px}}
 @media(min-width:900px){.homepage-hero .hero-banner-carousel{max-height:560px}}
+
+
+/* Partner registration page: five information banners with matching rotating descriptions */
+.partner-promo-carousel{width:100%;margin:22px 0 24px;padding:14px;border:1px solid #d7e5ef;border-radius:20px;background:linear-gradient(135deg,#0d3458,#176b8b);box-shadow:0 12px 30px rgba(12,48,78,.12);overflow:hidden}
+.partner-promo-image-frame{width:100%;display:flex;align-items:center;justify-content:center;min-height:150px;max-height:460px;background:#082847;border-radius:13px;overflow:hidden}
+.partner-promo-image-frame img{display:block;width:100%;height:auto;max-height:460px;object-fit:contain;margin:0 auto}
+.partner-promo-copy{padding:14px 10px 4px;color:#fff;text-align:left;min-height:86px}
+.partner-promo-copy h3{margin:0 0 6px;font-size:clamp(18px,2.2vw,25px);line-height:1.25;color:#fff}
+.partner-promo-copy p{margin:0;color:#e4f3fb;font-size:clamp(14px,1.4vw,17px);line-height:1.55}
+.partner-promo-dots{display:flex;justify-content:center;gap:8px;padding:10px 0 2px}
+.partner-promo-dots span{width:8px;height:8px;border-radius:50%;background:#ffffff66;transition:background .2s,transform .2s}
+.partner-promo-dots span.is-active{background:#fff;transform:scale(1.35)}
+@media(max-width:650px){.partner-promo-carousel{margin:16px 0 20px;padding:9px;border-radius:15px}.partner-promo-image-frame{min-height:90px;max-height:none}.partner-promo-image-frame img{max-height:none;width:100%;height:auto;object-fit:contain}.partner-promo-copy{padding:11px 6px 3px;min-height:90px}}

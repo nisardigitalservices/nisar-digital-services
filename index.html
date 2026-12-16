@@ -52,6 +52,18 @@ body{background:#eef3f8;color:var(--portal-ink)}
 </section>
 <section class="panel" id="partnerGate">
 <div class="heading"><div><span class="eyebrow">PARTNER ACCESS</span><h2>Retailer / Distributor Registration & Login</h2><p>Choose your ID type, submit details and payment UTR. Services unlock only after Admin approval.</p></div></div>
+<section class="partner-promo-carousel" id="partnerPromoCarousel" aria-label="NISAR partner information slides">
+  <div class="partner-promo-image-frame">
+    <img id="partnerPromoImage" src="./home-popup-slide-1.png" alt="NISAR Digital Services partner information" loading="eager">
+  </div>
+  <div class="partner-promo-copy" aria-live="polite">
+    <h3 id="partnerPromoTitle">One Trusted Digital Platform</h3>
+    <p id="partnerPromoDescription">Explore government and digital service information from one convenient partner portal.</p>
+  </div>
+  <div class="partner-promo-dots" aria-label="Slide position">
+    <span class="is-active"></span><span></span><span></span><span></span><span></span>
+  </div>
+</section>
 <div class="partner-actions"><button class="primary" type="button" data-open-partner="Retailer">Apply for Retailer ID — ₹299</button><button class="primary" type="button" data-open-partner="Distributor">Apply for Distributor ID — ₹499</button></div>
 <form id="partnerLoginForm" class="login-form" autocomplete="off"><h3>Approved Partner Login</h3><label>Partner ID<input name="partnerId" required autocomplete="off" autocapitalize="off" spellcheck="false"></label><label>Password<input name="password" type="password" required autocomplete="new-password"></label><button class="primary" type="submit">Login</button><p id="loginMessage" aria-live="polite"></p></form><a class="forgot-link" href="forgot-password.html">Forgot Password?</a>
 </section>
@@ -67,8 +79,8 @@ body{background:#eef3f8;color:var(--portal-ink)}
 <button class="dashboard-nav sidebar-action" type="button" id="sidebarRefreshBalance"><span>↻</span> Refresh Balance</button>
 <button class="dashboard-nav sidebar-action" type="button" id="sidebarTransactionHistory"><span>▤</span> Transaction History</button>
 <button class="dashboard-nav sidebar-action" type="button" id="sidebarCommissionSummary"><span>₹</span> Commission Summary</button>
-<a class="dashboard-nav" href="#serviceAgent"><span>✦</span> Help Assistant</a>
-<a class="dashboard-nav" href="#dashboardSupport"><span>☎</span> Support</a>
+<a class="dashboard-nav" href="#serviceAgent" id="sidebarHelpAssistant"><span>✦</span> Help Assistant</a>
+<a class="dashboard-nav" href="https://wa.me/919346551871" target="_blank" rel="noopener"><span>☎</span> Support</a>
 <div class="sidebar-note"><b>2,558 Services</b><small>All India • 36 States & UTs</small></div>
 </aside>
 <div class="dashboard-main">
@@ -228,15 +240,7 @@ body{background:#eef3f8;color:var(--portal-ink)}
 <div class="otp-row"><button type="button" id="sendPartnerOtp">Send Email OTP</button><label>Email OTP<input id="partnerOtp" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="6-digit OTP"></label><button type="button" id="verifyPartnerOtp">Verify OTP</button><span id="partnerOtpStatus" aria-live="polite"></span></div>
 <p>Registration fee: <b id="partnerFee">₹299</b>. Email verification is required before continuing to payment.</p>
 <button class="primary" type="submit" id="partnerContinue" disabled>Verify & Continue to Payment</button>
-<p id="partnerRegisterMessage" aria-live="polite"></p></form></dialog><dialog id="partnerWelcomeDialog" class="partner-welcome-dialog" aria-labelledby="partnerWelcomeTitle">
-<button class="close" id="closePartnerWelcome" type="button" aria-label="Close welcome message">×</button>
-<img class="popup-awareness-image" src="./FRAUD-AWARENESS.png" alt="NISAR Digital Services Fraud Awareness poster for Retailer and Distributor partners"><span class="eyebrow">NISAR DIGITAL SERVICES • PARTNER AREA</span>
-<h2 id="partnerWelcomeTitle">Welcome to the NISAR family!</h2>
-<p id="partnerWelcomeText">FRAUD AWARENESS – STAY ALERT, STAY SAFE. Protect your partner account and your customers. Never share your Login ID, Password, OTP or PIN, and never send payments to personal numbers. Beware of fake calls, WhatsApp messages and SMS. Use only the official NISAR DIGITAL SERVICES portal and Helpdesk.</p>
-<p class="partner-welcome-awareness">Your security is our priority. Verify every request and payment, keep customer information private, and report suspicious activity through the official Helpdesk.</p>
-<div class="welcome-pills"><span>Secure Partner Access</span><span>Service Workspace</span><span>Wallet & History</span></div>
-<button class="primary" id="continuePartnerWelcome" type="button">Continue to Dashboard</button>
-</dialog>
+<p id="partnerRegisterMessage" aria-live="polite"></p></form></dialog>
 
 <script src="app.js"></script><script src="location-dropdowns.js?v=12"></script><script src="announcements.js" defer></script><button type="button" class="agent-launcher" id="agentLauncher" aria-label="Open NISAR AI Agent" aria-controls="serviceAgent" aria-expanded="false"><img class="agent-avatar" src="nisar-ai-agent.png" alt="NISAR AI Agent"><span class="agent-launcher-label">NISAR AI Agent</span></button>\n<script>
 (()=> {

@@ -2,10 +2,10 @@ const express=require('express'),cors=require('cors'),crypto=require('crypto'),f
 const {Pool}=require('pg');
 const {notifyPartner,notifyApprovedPartners}=require('./whatsapp');
 const catalog=require('./services.json'),pvcCatalog=require('./pvc-catalog.json'),app=express();
-app.use(cors());app.use(express.json({limit:'4mb'}));
+app.use(cors());app.use(express.json({limit:'1mb'}));
 if(!process.env.DATABASE_URL) console.warn('WARNING: DATABASE_URL missing; API will not start.');
 const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_URL?{rejectUnauthorized:false}:false,max:5,idleTimeoutMillis:30000,connectionTimeoutMillis:15000});
-const defaults={partners:[],wallet:{requests:[],wallets:{},commissionBalances:{},history:[],pvcFormFeesPaid:{}},services:[],resets:[],catalog:[],emailOtps:[],pvcOrders:[],documentEntries:[],documentFeesPaid:{},announcements:[],feedback:[]};
+const defaults={partners:[],wallet:{requests:[],wallets:{},commissionBalances:{},history:[],pvcFormFeesPaid:{}},services:[],resets:[],catalog:[],emailOtps:[],pvcOrders:[]};
 function pvcAadhaarKey(){const v=String(process.env.PVC_AADHAAR_ENCRYPTION_KEY||'');if(!/^[0-9a-fA-F]{64}$/.test(v))throw new Error('PVC_AADHAAR_ENCRYPTION_KEY must be a 64-character hex key.');return Buffer.from(v,'hex');}
 function encryptAadhaar(value){const iv=crypto.randomBytes(12),cipher=crypto.createCipheriv('aes-256-gcm',pvcAadhaarKey(),iv);const data=Buffer.concat([cipher.update(value,'utf8'),cipher.final()]);return {iv:iv.toString('base64'),tag:cipher.getAuthTag().toString('base64'),data:data.toString('base64')};}
 function decryptAadhaar(box){const decipher=crypto.createDecipheriv('aes-256-gcm',pvcAadhaarKey(),Buffer.from(box.iv,'base64'));decipher.setAuthTag(Buffer.from(box.tag,'base64'));return Buffer.concat([decipher.update(Buffer.from(box.data,'base64')),decipher.final()]).toString('utf8');}
@@ -60,7 +60,7 @@ function hash(p,s){return crypto.scryptSync(p,s,64).toString('hex')}
 function tokenFor(id){if(!process.env.AUTH_SECRET)throw Error('AUTH_SECRET is not configured');const payload=Buffer.from(JSON.stringify({id,exp:Date.now()+7*86400000})).toString('base64url');const sig=crypto.createHmac('sha256',process.env.AUTH_SECRET).update(payload).digest('base64url');return payload+'.'+sig}
 async function partnerAuth(req,res,next){try{if(!process.env.AUTH_SECRET)throw Error('AUTH_SECRET missing');const t=(req.get('authorization')||'').replace(/^Bearer\s+/i,'');const [p,sig]=t.split('.');if(!p||!sig)throw Error();const expected=crypto.createHmac('sha256',process.env.AUTH_SECRET).update(p).digest('base64url');if(sig.length!==expected.length||!crypto.timingSafeEqual(Buffer.from(sig),Buffer.from(expected)))throw Error();const x=JSON.parse(Buffer.from(p,'base64url').toString());if(x.exp<Date.now())throw Error();const partner=(await getPartners()).find(a=>a.partnerId===x.id&&a.status==='Approved');if(!partner)throw Error();req.partner=partner;next()}catch{return res.status(401).json({message:'Please login again with your approved Partner ID and password.'})}}
 function officialUrl(service){const n=String(typeof service==='string'?service:service?.name||'').toLowerCase();const configured=typeof service==='object'&&service?String(service.officialUrl||''):'';if(/^https:\/\//i.test(configured))return configured;if(/pm.?fasal|fasal bima|crop insurance/.test(n))return 'https://pmfby.gov.in/';if(/agristack|apfr|farmer registry.*andhra/.test(n))return 'https://apfr.agristack.gov.in/farmer-registry-ap/#/';if(/flight|air ticket/.test(n))return 'https://www.air.irctc.co.in/';if(/apsrtc|andhra.*bus/.test(n))return 'https://www.apsrtconline.in/oprs-web/guest/home.do?h=1';if(/tgsrtc|telangana.*bus/.test(n))return 'https://tgsrtc.telangana.gov.in/';if(/tnstc|tamil.*bus/.test(n))return 'https://www.tnstc.in/';return 'https://igod.gov.in/'}
-function feeFor(service){if(Number.isFinite(Number(service.entryCharge)))return Math.max(0,Number(service.entryCharge));return 30}
+function feeFor(service){if(Number.isFinite(Number(service.entryCharge)))return Math.max(0,Number(service.entryCharge));return ['official-directory','official-information'].includes(String(service.linkType||''))?0:30}
 function commissionFor(role,charge,service){const r=String(role||'').trim().toLowerCase();if(Number.isFinite(Number(service?.retailerCommission))||Number.isFinite(Number(service?.distributorCommission)))return r==='retailer'?Number(service.retailerCommission||0):r==='distributor'?Number(service.distributorCommission||0):0;return Number(charge)>0?(r==='retailer'?3:r==='distributor'?5:0):0}
 function commissionBalanceFor(d,m){return Number((d.commissionBalances||{})[String(m)]||0)}
 async function sendEmail(to,subject,textBody){
@@ -125,107 +125,88 @@ async function geminiGenerate(prompt){
 app.post('/api/assistant/ask',async(q,s)=>{
  try{
   const question=String((q.body||{}).question||'').trim().slice(0,500);
-  let language=String((q.body||{}).language||'').toLowerCase();
-  if(question.length<2)return s.status(400).json({message:'Please type a question.'});
-  const lower=question.toLowerCase();
-  // Auto-detect the language from the customer's latest message every turn.
-  // Script detection takes priority; Latin-script Hinglish is detected from common Hindi words.
-  if(/[\u0900-\u097F]/.test(question)) language='hi';
-  else if(/[\u0C00-\u0C7F]/.test(question)) language='te';
-  else if(/[\u0B80-\u0BFF]/.test(question)) language='ta';
-  else if(/[\u0C80-\u0CFF]/.test(question)) language='kn';
-  else if(/[\u0D00-\u0D7F]/.test(question)) language='ml';
-  else if(/[\u0980-\u09FF]/.test(question)) language='bn';
-  else if(/[\u0A00-\u0A7F]/.test(question)) language='pa';
-  else if(/[\u0600-\u06FF]/.test(question)) language='ur';
-  else if(/\b(kaise|kese|hai|hain|ho|aap|ap|mujhe|mera|mere|kitna|kitne|chahiye|batao|bataye|kya|kyun|kyu|paisa|paise|ka|ki|ke|mein|me|se|bhai|accha|achha|theek|nahi|nahin|haan|han)\b/i.test(lower)) language='hinglish';
-  else language='en';
-  const langName=language==='hinglish'?'natural Hinglish written in Latin script':(NDS_LANGUAGES[language]||'English');
+  const language=String((q.body||{}).language||'').toLowerCase();
+  const languageName=NDS_LANGUAGES[language]||'the same language used by the customer';
+  if(question.length<2)return s.status(400).json({message:'Please type a service question.'});
   const liveCatalog=await getCatalog();
-
-  // Count only when the customer explicitly asks for the number of services.
-  // Words such as "kitna/ketna" alone are price questions, not count questions.
-  const countIntent=/(?:\btotal\s+(?:number\s+of\s+)?services?\b|\bhow many\s+services?\b|\bnumber of\s+services?\b|\bcount of\s+services?\b|\bservice count\b|\bservices?\s+(?:kitne|kitni|ketne|ketni)\b|\b(?:kitne|kitni|ketne|ketni)\s+services?\b|कुल\s*(?:कितनी|कितने)\s*सेव(?:ाएँ|ाएं)|कितनी\s*सेव(?:ाएँ|ाएं)|कितने\s*सेव(?:ाएँ|ाएं)|మొత్తం\s*సేవలు|ఎన్ని\s*సేవలు|மொத்த\s*சேவைகள்|எத்தனை\s*சேவைகள்)/i.test(lower);
-  if(countIntent){
-   const count=liveCatalog.length;
-   const answer=(language==='hi'||/[अ-ह]/.test(question)||/\b(kitne|ketne|kitni|ketni)\b/.test(lower))
-    ?`NISAR DIGITAL SERVICES के Live Catalogue में अभी कुल ${count.toLocaleString('en-IN')} सेवाएँ उपलब्ध हैं।`
-    :(language==='te'||/[ఀ-౿]/.test(question))
-    ?`NISAR DIGITAL SERVICES Live Catalogueలో ప్రస్తుతం మొత్తం ${count.toLocaleString('en-IN')} సేవలు ఉన్నాయి.`
-    :`The NISAR DIGITAL SERVICES live catalogue currently contains ${count.toLocaleString('en-IN')} services.`;
-   return s.json({answer,services:[]});
-  }
-
-  // PVC card questions must be answered from the PVC catalogue, never from unrelated service matches.
-  const pvcIntent=/\bp\.?\s*v\.?\s*c\.?\b|पीवीसी|పీవీసీ|பிவிசி|plastic card/i.test(lower);
-  if(pvcIntent){
-   const cards=(Array.isArray(pvcCatalog)?pvcCatalog:[]).flatMap(g=>(g.cards||[]).map(name=>({name,category:g.category})));
-   const cardRules=[
-    {rx:/\b(voter|votar|vote|epic)\b|वोटर|मतदाता|ఓటరు|வாக்காளர்/i,match:/voter id|digital epic/i},
-    {rx:/\b(aadhaar|aadhar)\b|आधार|ఆధార్|ஆதார்/i,match:/aadhaar/i},
-    {rx:/\bpan\b|पैन|పాన్/i,match:/^pan card/i},
-    {rx:/\b(driving|dl)\b|licen[cs]e|ड्राइविंग|లైసెన్స్/i,match:/driving licence/i},
-    {rx:/\b(rc|r\.c\.)\b|vehicle|registration certificate|वाहन|ఆర్సీ/i,match:/vehicle registration certificate/i},
-    {rx:/ration|rice card|राशन|రేషన్/i,match:/rice card|ration/i},
-    {rx:/ayushman|आयुष्मान|ఆయుష్మాన్/i,match:/ayushman bharat/i}
-   ];
-   const selected=cardRules.find(rule=>rule.rx.test(lower));
-   const relevant=selected?cards.filter(card=>selected.match.test(card.name)):cards.filter(card=>/^(Aadhaar|PAN|Voter ID|Driving Licence|Vehicle Registration Certificate)/i.test(card.name));
-   const cardName=selected?(relevant[0]?.name||'the requested card'):'PVC card';
-   const asksPrice=/(price|cost|charge|rate|paisa|paise|kitna|ketna|kitne|ketne|कितना|कीमत|दाम|पैसा|చార్జ్|ధర|விலை)/i.test(lower);
-   const asksHow=/how|apply|process|kaise|kese|karna|karein|karen|कैसे|आवेदन|अप्लाई|ఎలా|செய்வது/i.test(lower);
-   if(!selected && !asksPrice && !asksHow){
-    const answer=(language==='hi'||/[अ-ह]/.test(question))?'किस PVC कार्ड के बारे में जानकारी चाहिए—Aadhaar, PAN, Voter ID, Driving Licence या RC?':'Which PVC card do you need help with—Aadhaar, PAN, Voter ID, Driving Licence or RC?';
+  const lower=question.toLowerCase();
+  const isCountQuestion=/(total|how many|number of|count|कितने|कुल|कितनी|ఎన్ని|మొత్తం|எத்தனை|कितना)\s*(services?|सेवाएं|सेवाएँ|सर्विस|సేవలు|சேவைகள்)?/.test(lower)
+    || /(services?|सर्विसेस?|सेवाएं|सेवाएँ|సేవలు|சேவைகள்).*(total|count|कितने|कुल|ఎన్ని|மொத்தம்)/.test(lower);
+  if(isCountQuestion){
+    const count=liveCatalog.length;
+    const answer=(language==='hi'||/[अ-ह]/.test(question))
+      ?`NISAR DIGITAL SERVICES पोर्टल पर इस समय कुल ${count.toLocaleString('en-IN')} सेवाएँ उपलब्ध हैं।`
+      :(language==='te'||/[ఀ-౿]/.test(question))
+      ?`NISAR DIGITAL SERVICES పోర్టల్‌లో ప్రస్తుతం మొత్తం ${count.toLocaleString('en-IN')} సేవలు అందుబాటులో ఉన్నాయి.`
+      :`NISAR DIGITAL SERVICES currently has ${count.toLocaleString('en-IN')} services in its live catalogue.`;
     return s.json({answer,services:[]});
-   }
-   const processText='Open the PVC Cards / PVC Card Delivery section on the NISAR website. Choose the required card type, complete the order form, select quantity, review the amount shown and place the order. Do not send card numbers, Aadhaar numbers, OTPs or passwords in chat.';
-   const priceText='The NISAR website currently displays ₹300 per PVC card. This is the NISAR portal order price, not a government fee. Confirm the final amount shown in the PVC order screen before payment.';
-   const prompt=`You are a warm, natural NISAR DIGITAL SERVICES customer-support assistant. Reply in ${langName}, matching the customer's latest message language and writing script. For Hinglish written in Latin letters, reply in Latin-script Hinglish (do not switch to formal English or Devanagari Hindi). Re-detect language independently on every message; if the customer switches language, switch with them. Do not let the UI language selector override the language actually used in the customer's message. Answer ONLY this customer's PVC card question. The customer asked: "${question}". Relevant PVC card type: ${cardName}. Matching PVC catalogue item(s): ${JSON.stringify(relevant.slice(0,3))}. Verified current website order flow: ${processText}. Verified current website PVC price shown in app.js: ${priceText}. If the customer asks how to apply, explain the steps clearly. If the customer asks price, state ₹300 per card and clearly distinguish portal order price from government fee. If no card type was specified, give the general process and ask which card type they want. Do not show unrelated services, especially Ration Card applications unless the customer explicitly asks for Ration PVC. Never claim to submit an application in chat. Never ask for sensitive numbers or OTPs.`;
-   let answer=null;try{answer=await geminiGenerate(prompt)}catch(e){console.error('PVC assistant AI error:',e.message)}
-   if(!answer){
-    const hi=language==='hi'||/[अ-ह]/.test(question);
-    answer=hi
-     ?`${selected?cardName+' के ':''}PVC कार्ड के लिए वेबसाइट में PVC Cards / PVC Card Delivery खोलें, कार्ड चुनें, ऑर्डर फॉर्म भरें, मात्रा चुनें और दिखाई गई कीमत देखकर ऑर्डर करें। वेबसाइट पर कीमत ₹300 प्रति कार्ड दिखाई गई है। यह NISAR पोर्टल ऑर्डर कीमत है, सरकारी फीस नहीं।`
-     :`To order ${selected?cardName+' ':''}PVC card, open PVC Cards / PVC Card Delivery, choose the card, complete the order form, select quantity and review the amount. The website currently displays ₹300 per card as the NISAR portal order price, not a government fee.`;
-   }
-   return s.json({answer,services:[]});
   }
 
-  // Add known abbreviations and transliterations before matching catalogue records.
-  let normalized=lower;
+  const flightIntent=/(flight|air ticket|airline|విమాన|విమాన టికెట్|ఫ్లైట్|फ्लाइट|हवाई टिकट)/i.test(question);
+  const busIntent=/(bus|బస్సు|बस|பேருந்து)/i.test(question);
   const aliases=[
-   [/\b(r\.?c\.?)\b/gi,'vehicle rc registration certificate'],
-   [/\b(voter|votar|vote|epic)\b|वोटर|मतदाता|ఓటరు|வாக்காளர்/gi,'voter id'],
-   [/\b(aadhaar|aadhar)\b|आधार|ఆధార్/gi,'aadhaar'],
-   [/\bpan\b|पैन|పాన్/gi,'pan card'],
-   [/\b(driving|dl)\b|licen[cs]e|ड्राइविंग/gi,'driving licence'],
-   [/ration|rice card|राशन/gi,'ration card'],
-   [/ayushman|आयुष्मान/gi,'ayushman card'],
-   [/passport|पासपोर्ट/gi,'passport']
+   [/voter|votar|vote|epic|मतदाता|वोटर|ఓటరు|వోటర్|வாக்காளர்|ಮತದಾರ|ভোটার|ووٹر/gi,'voter id'],
+   [/pvc|পি ভি সি|पीवीसी|పీవీసీ|பிவிசி/gi,'pvc card'],
+   [/aadhaar|aadhar|आधार|ఆధార్|ஆதார்|ಆಧಾರ್/gi,'aadhaar'],
+   [/pan card|pan|पैन|పాన్/gi,'pan card'],
+   [/driving licence|driving license|dl|ड्राइविंग लाइसेंस|డ్రైవింగ్ లైసెన్స్/gi,'driving licence'],
+   [/ration|rice card|राशन|రేషన్/gi,'ration card'],
+   [/ayushman|आयुष्मान|ఆయుష్మాన్/gi,'ayushman card'],
+   [/passport|पासपोर्ट|పాస్‌పోర్ట్/gi,'passport']
   ];
-  for(const [rx,repl] of aliases){rx.lastIndex=0;if(rx.test(lower))normalized+=' '+repl}
-  const stop=new Set(['how','what','where','when','why','who','is','are','the','a','an','to','for','of','and','can','i','you','me','my','your','please','tell','about','apply','application','process','kaise','kese','karna','kare','karen','hai','h','batao','bataye','chahiye','kya','kitna','ketna','kitne','ketne','price','paisa','paise','cost','charge','charges','rate','ka','ki','ke','mujhe','mera','mere','iska','uska','batao','बताओ','बताएं','कैसे','है','क्या','मुझे','कितना','कितने','कीमत','दाम','पैसा']);
+  let normalized=lower;
+  for(const [pattern,replacement] of aliases)if(pattern.test(lower))normalized+=' '+replacement;
+  const stop=new Set(['how','what','where','when','for','the','and','can','get','apply','please','tell','about','service','information','need','want','process','करना','कैसे','क्या','है','बताओ','जानकारी','kaise','kese','karna','hai','h','batao','chahiye','price','charges','cost','apply']);
   const terms=[...new Set(normalized.replace(/[^a-z0-9\s-]/g,' ').split(/\s+/).filter(w=>w.length>1&&!stop.has(w)))];
-  const smallTalk=/^(hi|hello|hey|namaste|नमस्ते|हाय|हेलो|how are you|आप कैसे हैं|कैसे हो|kaise ho|kese ho|aap kaun ho|who are you|आप कौन हैं|where are you from|आप कहाँ से हैं|aap kaha se ho)[?.! ]*$/i.test(lower);
-  let matches=[];
-  if(!smallTalk && terms.length){
-   const ranked=liveCatalog.map(item=>{
-    const name=String(item.name||'').toLowerCase(),category=String(item.category||'').toLowerCase();
-    let score=0;
-    for(const term of terms){if(name.includes(term))score+=12;if(category.includes(term))score+=2}
-    return {item,score};
-   }).filter(x=>x.score>=10).sort((a,b)=>b.score-a.score);
-   const best=ranked[0]?.score||0;
-   matches=ranked.filter(x=>x.score>=Math.max(10,best-2)).slice(0,4).map(x=>x.item);
+  const candidateCatalog=flightIntent
+    ?liveCatalog.filter(item=>/flight booking services/i.test(String(item.category||'')) || /flight|air ticket|irctc air/i.test(String(item.name||'')))
+    :busIntent
+    ?liveCatalog.filter(item=>/bus/i.test(String(item.name||'')) || /bus/i.test(String(item.category||'')))
+    :liveCatalog;
+  const scoreItem=item=>{
+   const name=String(item.name||'').toLowerCase(),cat=String(item.category||'').toLowerCase(),note=String(item.note||'').toLowerCase();
+   let score=0;
+   for(const t of terms){if(name.includes(t))score+=10;if(cat.includes(t))score+=1;if(note.includes(t))score+=0.25;}
+   if(lower.includes(name)&&name.length>2)score+=20;
+   if(flightIntent && (/flight|air ticket|irctc air/.test(name)||/flight booking services/.test(cat)))score+=30;
+   if(busIntent && /bus/.test(name))score+=30;
+   if(/pvc/.test(lower)&&/voter|epic/.test(lower)&&/voter|epic/.test(name))score+=30;
+   return score;
+  };
+  let ranked=candidateCatalog.map(item=>({item,score:scoreItem(item)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
+  // Do not let a broad category match mix unrelated services into the answer.
+  if(flightIntent)ranked=ranked.filter(x=>/flight|air ticket|irctc air/i.test(String(x.item.name||'')) || /flight booking services/i.test(String(x.item.category||'')));
+  if(busIntent)ranked=ranked.filter(x=>/bus/i.test(String(x.item.name||'')) || /bus/i.test(String(x.item.category||'')));
+  const matches=ranked.slice(0,8).map(x=>x.item);
+  const pvcMatches=(Array.isArray(pvcCatalog)?pvcCatalog:[])
+   .flatMap(group=>(group.cards||[]).map(card=>({category:group.category,name:card})))
+   .filter(card=>terms.some(t=>card.name.toLowerCase().includes(t)) || (/pvc/.test(lower)&&/voter|epic/.test(lower)&&/voter|epic/.test(card.name.toLowerCase()))).slice(0,8);
+  const serviceContext=matches.map(item=>({
+   id:item.id,name:item.name,category:item.category,scope:item.scope||'',
+   entryCharge:feeFor(item),registrationFee:Number(item.registrationFee||0),
+   registrationFeeType:item.registrationFeeType||'',
+   linkType:item.linkType||'',note:item.note||'',status:item.status||'',linkNote:item.linkNote||''
+  }));
+  const pvcContext=pvcMatches.map(item=>({name:item.name,category:item.category,customerPriceINR:300}));
+  const prompt=`You are NISAR DIGITAL SERVICES customer-support assistant.
+Reply only in ${languageName}, matching the customer's language and script. Understand typos, Hinglish and transliteration.
+ANSWER ONLY WHAT WAS ASKED. If the customer asks about flight booking, list only flight booking services from the supplied matching records. Never include bus services, unrelated services or a general catalogue dump in a flight answer. If they ask for one service, answer only about that service. If they ask for a list in a category, list only matching records from that category.
+LIVE CATALOGUE MATCHES (source of truth; latest database records): ${JSON.stringify(serviceContext)}
+PVC CARD DATA: ${JSON.stringify(pvcContext)}
+CHARGES: Quote only the exact entryCharge provided for the matching service. The IRCTC Air flight booking service portal entry charge is ₹100. Do not say ₹30 for IRCTC Air. If the matching record has no entryCharge, say its NISAR portal charge is not listed/confirmed; never borrow another service's price. Registration fee is separate and only mention it if the record explicitly has one. Do not show retailer/distributor commission to customers.
+PVC: For Voter ID PVC, guide the customer to login, open PVC Card Services, select Voter ID Card (Digital EPIC Card), fill the portal order form and submit. The current PVC order interface price is ₹300 per card; make clear this is the NISAR portal PVC order price, not a government fee. Do not request sensitive personal details in chat.
+For a question about total services, answer with the live catalogue count supplied in context; do not ask for clarification. Do not invent services, prices, documents, government charges, deadlines or guarantees. Do not claim this chat submits an application. Do not expose direct URLs. Keep answers concise, clear and relevant.
+Customer question: ${question}`;
+  let answer=null;
+  try{answer=await geminiGenerate(prompt);}catch(aiError){console.error('NISAR Gemini assistant generation failed:',aiError.message);}
+  if(!answer){
+   answer=language==='hi'?'माफ़ कीजिए, अभी AI जवाब सेवा से उत्तर नहीं मिल पाया। कृपया थोड़ी देर बाद फिर पूछें।'
+    :language==='te'?'క్షమించండి, ప్రస్తుతం AI సమాధానం అందుబాటులో లేదు. కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.'
+    :'Sorry, the AI reply service did not return an answer just now. Please try again shortly.';
   }
-  const context=matches.map(item=>({name:item.name,category:item.category,scope:item.scope||'',entryCharge:feeFor(item),registrationFee:Number(item.registrationFee||0),registrationFeeType:item.registrationFeeType||'',note:item.note||'',status:item.status||''}));
-  const prompt=`You are the NISAR DIGITAL SERVICES customer-support assistant. Speak naturally and helpfully, like a patient human support agent. Reply in ${langName}; understand Hinglish, misspellings and transliterated Indian languages. The customer's exact message is: "${question}". If it is ordinary conversation/greeting, answer naturally and do not force a service answer. If it is a service question, use ONLY the directly relevant catalogue records below; do not list unrelated services or categories. Matching records: ${JSON.stringify(context)}. If no matching record exists, say you cannot verify the exact details and ask one short clarifying question. For price questions, answer only with the matching service's exact entryCharge; if no matching service or charge exists, do not guess. If entryCharge is absent, use the portal's default fee ₹30; if entryCharge is explicitly 0, say free. Mention registrationFee only when it is greater than zero and registrationFeeType is one-time. Never disclose commissions. Do not invent government charges, eligibility, required documents, URLs or deadlines. Do not claim that this chat submits an application. Never answer a price question with the total service count.`;
-  let answer=null;try{answer=await geminiGenerate(prompt)}catch(e){console.error('NISAR assistant AI error:',e.message)}
-  if(!answer)answer=(language==='hi'||/[अ-ह]/.test(question))?'माफ़ कीजिए, इस सवाल का सही रिकॉर्ड अभी नहीं मिला। कृपया सेवा का पूरा नाम बताइए ताकि मैं गलत जानकारी न दूँ।':'Sorry, I could not verify that detail from the live catalogue. Please share the exact service name so I do not give you incorrect information.';
-  return s.json({answer,services:[]});
- }catch(e){console.error('NISAR assistant error:',e&&e.stack||e);return s.status(503).json({message:'Service assistant is temporarily unavailable. Please try again.'});}
+  s.json({answer,services:matches.map(item=>({name:item.name,category:item.category}))});
+ }catch(e){console.error('NISAR assistant error:',e&&e.stack||e);s.status(503).json({message:'Service assistant is temporarily unavailable. Please try again or contact support.'});}
 });
-
 
 const ndsServerTranslationCache=new Map();
 const ndsTranslationInflight=new Map();
@@ -446,57 +427,6 @@ app.post('/api/admin/services',admin,async(q,s)=>{
 });
 app.post('/api/admin/partners/:partnerId/disable',admin,async(q,s)=>{let status='';await updateState('partners',a=>{let p=a.find(x=>x.partnerId===q.params.partnerId);if(!p){status='missing';return a}p.status='Disabled';p.disabledAt=new Date().toISOString();status='ok';return a});if(status==='missing')return s.status(404).json({message:'Partner not found'});s.json({message:'Partner account disabled by Admin.'})});
 app.post('/api/admin/partners/:partnerId/enable',admin,async(q,s)=>{let status='';await updateState('partners',a=>{let p=a.find(x=>x.partnerId===q.params.partnerId);if(!p){status='missing';return a}if(p.status!=='Disabled'){status='invalid';return a}p.status='Approved';p.enabledAt=new Date().toISOString();status='ok';return a});if(status==='missing')return s.status(404).json({message:'Partner not found'});if(status==='invalid')return s.status(409).json({message:'Partner is not disabled'});s.json({message:'Partner account enabled. Existing Partner ID and password remain unchanged.'})});
-// Resume and Marriage Proposal documents: wallet charges and commissions are atomic.
-app.get('/api/announcements',async(q,s)=>{const a=await getState('announcements');s.set('Cache-Control','no-store');s.json({announcements:(Array.isArray(a)?a:[]).filter(x=>x.active!==false).slice(-10).reverse()});});
-app.post('/api/admin/announcements',admin,async(q,s)=>{const title=String(q.body?.title||'').trim().slice(0,100),message=String(q.body?.message||'').trim().slice(0,500),active=q.body?.active!==false;if(!title)return s.status(400).json({message:'Notification title is required.'});const item={id:'NDS-ANN-'+Date.now(),title,message,active,createdAt:new Date().toISOString()};await updateState('announcements',a=>{a=Array.isArray(a)?a:[];a.push(item);return a.slice(-30)});s.status(201).json({message:'Announcement published.',announcement:item});});
-app.post('/api/admin/announcements/:id/toggle',admin,async(q,s)=>{let found=false;await updateState('announcements',a=>(Array.isArray(a)?a:[]).map(x=>{if(x.id===q.params.id){x.active=x.active===false;found=true}return x}));if(!found)return s.status(404).json({message:'Announcement not found.'});s.json({message:'Announcement status updated.'});});
-app.get('/api/admin/announcements',admin,async(q,s)=>s.json({announcements:(await getState('announcements')||[]).slice().reverse()}));
-app.post('/api/document-services/submit',partnerAuth,async(q,s)=>{
- const b=q.body||{},kind=String(b.kind||''),name=String(b.fullName||'').trim();
- if(!['resume','marriage-proposal'].includes(kind))return s.status(400).json({message:'Invalid document service.'});
- if(name.length<2)return s.status(400).json({message:'Customer full name is required.'});
- const photo=String(b.photoData||'');if(photo&&!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(photo))return s.status(400).json({message:'Upload a valid JPG, PNG or WEBP photo.'});if(photo.length>1800000)return s.status(413).json({message:'Photo is too large. Please use an image under 1.3 MB.'});
- const partner=q.partner,m=String(partner.mobile),entryFee=50,activationFee=50,idem=String(q.get('Idempotency-Key')||b.idempotencyKey||'').slice(0,120);if(!idem)return s.status(400).json({message:'Payment request key missing. Please submit again.'});let result={};const c=await pool.connect();
- try{await c.query('BEGIN');const wr=await c.query("SELECT state_value FROM nds_app_state WHERE state_key='wallet' FOR UPDATE"),wallet=wr.rows[0]?.state_value||defaults.wallet;const er=await c.query("SELECT state_value FROM nds_app_state WHERE state_key='documentFeesPaid' FOR UPDATE"),paid=er.rows[0]?.state_value||{};const dr=await c.query("SELECT state_value FROM nds_app_state WHERE state_key='documentEntries' FOR UPDATE"),entries=dr.rows[0]?.state_value||[];
-  const prior=entries.find(x=>x.partnerId===partner.partnerId&&x.kind===kind&&x.idempotencyKey===idem);if(prior){await c.query('ROLLBACK');return s.status(200).json({message:'This document payment was already processed. No additional charge was made.',reference:prior.reference,amount:prior.amount,balance:Number(wallet.wallets?.[m]||0),commission:2,alreadyPaid:true});}
-  const key=partner.partnerId+':'+kind,activation=paid[key]?0:activationFee,total=activation+entryFee,balance=Number(wallet.wallets?.[m]||0);if(balance<total){await c.query('ROLLBACK');return s.status(402).json({message:`Insufficient valid wallet balance. ₹${total} required (₹${activation} first-use fee + ₹50 entry).`,required:total,balance});}
-  wallet.wallets=wallet.wallets||{};wallet.commissionBalances=wallet.commissionBalances||{};wallet.history=Array.isArray(wallet.history)?wallet.history:[];wallet.wallets[m]=balance-total;wallet.commissionBalances[m]=Number(wallet.commissionBalances[m]||0)+2;
-  const label=kind==='resume'?'Resume':'Marriage Proposal',ref='NDS-DOC-'+Date.now()+'-'+crypto.randomBytes(2).toString('hex').toUpperCase(),now=new Date().toISOString();if(activation){paid[key]=now;wallet.history.push({id:ref+'-ACT',mobile:m,partnerId:partner.partnerId,amount:-activation,type:label+' one-time activation fee',serviceName:label,status:'₹50 one-time activation fee deducted',createdAt:now});}
-  wallet.history.push({id:ref,mobile:m,partnerId:partner.partnerId,amount:-entryFee,type:label+' entry charge',serviceName:label,reference:ref,status:'₹50 entry fee deducted',createdAt:now});wallet.history.push({id:ref+'-COM',mobile:m,partnerId:partner.partnerId,amount:2,type:label+' commission credited',serviceName:label,reference:ref,status:'₹2 commission credited',createdAt:now});
-  entries.push({reference:ref,kind,partnerId:partner.partnerId,partnerRole:partner.role,partnerMobile:m,fullName:name,details:(b.details&&typeof b.details==='object'&&!Array.isArray(b.details)?b.details:{}),photoData:photo,photoIncluded:!!photo,template:Number(b.template)||1,color:String(b.color||'pink'),amount:total,balanceAfterPayment:wallet.wallets[m],commission:2,commissionBalanceAfterPayment:wallet.commissionBalances[m],idempotencyKey:idem,createdAt:now,updatedAt:now});
-  await c.query("UPDATE nds_app_state SET state_value=$1::jsonb,updated_at=NOW() WHERE state_key='wallet'",[JSON.stringify(wallet)]);await c.query("UPDATE nds_app_state SET state_value=$1::jsonb,updated_at=NOW() WHERE state_key='documentFeesPaid'",[JSON.stringify(paid)]);await c.query("UPDATE nds_app_state SET state_value=$1::jsonb,updated_at=NOW() WHERE state_key='documentEntries'",[JSON.stringify(entries.slice(-2000))]);await c.query('COMMIT');result={reference:ref,amount:total,balance:wallet.wallets[m],commission:2,commissionBalance:wallet.commissionBalances[m]};
- }catch(e){await c.query('ROLLBACK');console.error('Document service payment failed:',e);return s.status(500).json({message:'Payment status could not be confirmed. Retry safely using the same request; duplicate charges are prevented.'});}finally{c.release()}
- s.status(201).json({message:'Payment successful. Download your PDF below.',...result});
-});
-app.get('/api/document-services/history',partnerAuth,async(q,s)=>{try{const rows=await getState('documentEntries');const entries=(Array.isArray(rows)?rows:[]).filter(x=>x.partnerId===q.partner.partnerId).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))).slice(0,100).map(x=>({reference:x.reference,kind:x.kind,amount:x.amount,balanceAfterPayment:x.balanceAfterPayment,commission:x.commission??2,commissionBalanceAfterPayment:x.commissionBalanceAfterPayment,createdAt:x.createdAt,photoIncluded:!!x.photoIncluded,template:x.template,color:x.color,editAvailable:!x.editUsed}));s.set('Cache-Control','no-store');s.json({entries});}catch(e){s.status(500).json({message:'Could not load document history.'});}});
-app.get('/api/document-services/:reference',partnerAuth,async(q,s)=>{try{const rows=await getState('documentEntries');const x=(Array.isArray(rows)?rows:[]).find(v=>v.reference===q.params.reference&&v.partnerId===q.partner.partnerId);if(!x)return s.status(404).json({message:'Document entry not found.'});s.set('Cache-Control','no-store');s.json({entry:{reference:x.reference,kind:x.kind,fullName:x.fullName||'',details:x.details||{},photoData:x.photoData||'',photoIncluded:!!x.photoIncluded,editAvailable:!x.editUsed,template:x.template||1,color:x.color||'pink',amount:x.amount,createdAt:x.createdAt}});}catch(e){s.status(500).json({message:'Could not load document details.'});}});
-app.put('/api/document-services/:reference',partnerAuth,async(q,s)=>{try{const b=q.body||{},name=String(b.fullName||'').trim();if(name.length<2)return s.status(400).json({message:'Customer full name is required.'});const details=b.details&&typeof b.details==='object'&&!Array.isArray(b.details)?b.details:{};const photo=String(b.photoData||'');if(photo&&!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(photo))return s.status(400).json({message:'Invalid photo.'});if(photo.length>1800000)return s.status(413).json({message:'Photo is too large.'});let found=false,alreadyUsed=false;await updateState('documentEntries',rows=>(Array.isArray(rows)?rows:[]).map(x=>{if(x.reference===q.params.reference&&x.partnerId===q.partner.partnerId){found=true;if(x.editUsed){alreadyUsed=true;return x;}x.fullName=name;x.details=details;x.photoData=photo;x.photoIncluded=!!photo;x.template=Number(b.template)||1;x.color=String(b.color||'pink');x.editUsed=true;x.editUsedAt=new Date().toISOString();x.updatedAt=x.editUsedAt;}return x;}));if(!found)return s.status(404).json({message:'Document entry not found.'});if(alreadyUsed)return s.status(409).json({message:'This entry has already used its one allowed edit. A new entry and applicable charges are required for further changes.'});s.json({message:'One-time edit saved. Download the updated PDF now; further edits require a new paid entry.'});}catch(e){s.status(500).json({message:'Could not save document changes.'});}});
-
-// Public live partner counts and verified partner feedback.
-app.get('/api/public/partner-stats',async(q,s)=>{try{
- const partners=await getPartners(),approved=(Array.isArray(partners)?partners:[]).filter(p=>String(p.status||'').toLowerCase()==='approved');
- const liveRetailers=approved.filter(p=>String(p.role||p.partnerType||'').toLowerCase()==='retailer').length;
- const liveDistributors=approved.filter(p=>String(p.role||p.partnerType||'').toLowerCase()==='distributor').length;
- // User-supplied opening totals; subsequent approved registrations increase these live counters.
- const retailers=510+Math.max(0,liveRetailers-3);
- const distributors=520+Math.max(0,liveDistributors-8);
- s.set('Cache-Control','no-store');s.json({total:retailers+distributors,retailers,distributors});
-}catch(e){s.status(500).json({message:'Could not load partner counts.'})}});
-app.get('/api/public/feedback',async(q,s)=>{try{
- const rows=await getState('feedback');const items=(Array.isArray(rows)?rows:[]).slice().sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))).slice(0,100);
- const safeItems=items.map(x=>({...x,maskedPartnerId:String(x.partnerId||'').length>4?'••••'+String(x.partnerId).slice(-4):'••••'}));s.set('Cache-Control','no-store');s.json({items:safeItems});
-}catch(e){s.status(500).json({message:'Could not load feedback.'})}});
-app.post('/api/partner/feedback',partnerAuth,async(q,s)=>{try{
- const rating=Number(q.body?.rating),message=String(q.body?.message||'').trim().replace(/<[^>]*>/g,'').slice(0,500);
- if(!Number.isInteger(rating)||rating<1||rating>5)return s.status(400).json({message:'Choose a rating from 1 to 5.'});
- if(message.length<8)return s.status(400).json({message:'Feedback must contain at least 8 characters.'});
- const p=q.partner,role=String(p.role||p.partnerType||'').toLowerCase();
- if(!['retailer','distributor'].includes(role))return s.status(403).json({message:'Only approved Retailer and Distributor partners can submit feedback.'});
- const item={id:crypto.randomUUID(),partnerId:p.partnerId,partnerName:String(p.name||p.fullName||'Partner').slice(0,80),role:role==='retailer'?'Retailer':'Distributor',rating,message,createdAt:new Date().toISOString()};
- await updateState('feedback',rows=>{const list=Array.isArray(rows)?rows:[];const previous=list.findIndex(x=>x.partnerId===p.partnerId);if(previous>=0)list.splice(previous,1);list.unshift(item);return list.slice(0,1000)});
- s.status(201).json({message:'Thank you. Your feedback is now live.',item});
-}catch(e){console.error('Partner feedback failed:',e);s.status(500).json({message:'Could not save feedback.'})}});
-
 app.use('/api',(q,s)=>s.status(404).json({message:'API route not found'}));app.use((e,q,s,n)=>{console.error(e);s.status(500).json({message:'Internal server error'})});
 const PORT=process.env.PORT||3000;
 initDb().then(()=>app.listen(PORT,()=>console.log('NISAR API connected to PostgreSQL and listening on '+PORT))).catch(e=>{console.error('Database initialization failed:',e.message);process.exit(1)});

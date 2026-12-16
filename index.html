@@ -82,7 +82,7 @@ body{background:#eef3f8;color:var(--portal-ink)}
   <p class="wallet-note">Every recharge credit, service charge deduction and commission entry is recorded here. Commission is not added to the valid wallet balance.</p>
 </div>
 <section class="service-browser" id="serviceDirectory">
-  <div class="panel" style="border-left:4px solid #29966d;padding:12px 16px;margin-bottom:12px" role="status"><b>🔔 New Services Added!</b><p style="margin:4px 0 0">49 new services are now available in Bank, Electricity, Andhra Pradesh Government, Farmer & Agriculture, Bus Booking, Flight Booking, and PDF & Online Tools categories.</p></div>
+  <div class="panel" id="partnerServiceNotice" style="border-left:4px solid #29966d;padding:12px 16px;margin-bottom:12px" role="status"><b id="partnerServiceNoticeTitle">🔔 New Services Added!</b><p id="partnerServiceNoticeMessage" style="margin:4px 0 0">49 new services are now available in Bank, Electricity, Andhra Pradesh Government, Farmer & Agriculture, Bus Booking, Flight Booking, and PDF & Online Tools categories.</p></div>
   <div class="service-browser-title"><div><span class="eyebrow">ALL INDIA SERVICE DIRECTORY</span><h2>Explore Government & Digital Services</h2><p>Search by service name, choose a category or select your State / Union Territory.</p></div><span class="service-total">2,558 SERVICES</span></div>
   <div class="panel service-list-panel"><div class="selectors"><label>State / Union Territory<select id="state"></select></label><label>Search service<input id="search" placeholder="Search Aadhaar, PAN, Ration Card, Driving Licence..."></label></div><div class="filters" id="filters"></div><div class="count" id="count">Services load after partner login.</div><div class="services" id="services"></div></div>
 </section>
@@ -243,10 +243,14 @@ body{background:#eef3f8;color:var(--portal-ink)}
 
 <script src="app.js"></script><script src="location-dropdowns.js?v=12"></script><script src="announcements.js" defer></script><button type="button" class="agent-launcher" id="agentLauncher" aria-label="Open NISAR AI Agent" aria-controls="serviceAgent" aria-expanded="false"><img class="agent-avatar" src="nisar-ai-agent.png" alt="NISAR AI Agent"><span class="agent-launcher-label">NISAR AI Agent</span></button>\n<script>
 (()=> {
+ const API='https://nisar-digital-services-api.onrender.com';
  const banner=document.getElementById('homepageBannerSlide');
- const slides=['./nds-banner-1.png','./nds-banner-2.png','./nds-banner-3.png','./nds-banner-4.png','./nds-banner-5.png','./nds-banner-6.png'];
- let index=0;
- if(banner){window.setInterval(()=>{index=(index+1)%slides.length;banner.src=slides[index];},3000);}
+ const defaultSlides=[1,2,3,4,5,6].map(n=>({src:`./nds-banner-${n}.png`,description:`NISAR Digital Services banner ${n}`}));
+ const notice=document.getElementById('partnerServiceNotice');
+ let slides=defaultSlides,index=0;
+ function showSlide(){if(!banner||!slides.length)return;const item=slides[index%slides.length];banner.onerror=()=>{banner.onerror=null;banner.src=defaultSlides[index%defaultSlides.length].src;};banner.src=item.src;banner.alt=item.description||'NISAR Digital Services promotional banner';}
+ async function loadContent(){try{const r=await fetch(API+'/api/site-content',{cache:'no-store'});if(!r.ok)return;const d=await r.json();if(Array.isArray(d.homepageBanners)&&d.homepageBanners.length===6)slides=d.homepageBanners;if(notice&&d.partnerServiceNotice){const n=d.partnerServiceNotice;notice.hidden=n.active===false;const t=document.getElementById('partnerServiceNoticeTitle'),m=document.getElementById('partnerServiceNoticeMessage');if(t)t.textContent=n.title||'New Services Added!';if(m)m.textContent=n.message||'';}showSlide();}catch{showSlide();}}
+ loadContent();if(banner){window.setInterval(()=>{index=(index+1)%slides.length;showSlide();},3000);}
 })();
 </script>
 </body></html>

@@ -406,3 +406,8 @@ body:has(#servicesPanel:not([hidden])) #dashboardSupport{display:none!important}
 .partner-awareness-dots span.active{width:24px;border-radius:8px;background:#0877c9}
 .partner-awareness-popup #continuePartnerWelcome{min-height:48px;padding:12px 24px;margin-top:10px}
 @media(max-width:600px){.partner-awareness-popup{padding:12px;border-radius:18px}.partner-awareness-frame{aspect-ratio:8/3;max-height:30vh}.partner-awareness-copy{padding:9px 4px 5px}.partner-awareness-popup>.close{width:34px;height:34px}}
+
+/* Ensure partner fraud slides fit completely on mobile and desktop without cropping. */
+.partner-awareness-frame{display:grid;place-items:center;width:100%;height:clamp(150px,38vh,360px);aspect-ratio:auto;max-height:38vh;overflow:hidden;background:#061b3a}
+.partner-awareness-frame img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;object-position:center center}
+@media(max-width:600px){.partner-awareness-frame{height:min(32vh,260px);max-height:32vh}.partner-awareness-frame img{object-fit:contain}}

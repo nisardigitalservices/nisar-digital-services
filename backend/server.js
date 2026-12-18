@@ -3,8 +3,16 @@ const {Pool}=require('pg');
 const {notifyPartner,notifyApprovedPartners}=require('./whatsapp');
 const catalog=require('./services.json'),pvcCatalog=require('./pvc-catalog.json'),app=express();
 app.use(cors());app.use(express.json({limit:'8mb'}));
-if(!process.env.DATABASE_URL) console.warn('WARNING: DATABASE_URL missing; API will not start.');
-const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_URL?{rejectUnauthorized:false}:false,max:5,idleTimeoutMillis:30000,connectionTimeoutMillis:15000});
+// DATABASE_URL must be the complete PostgreSQL connection URI copied from the
+// database provider (Render Internal Database URL or Neon Primary connection string).
+// A bare hostname such as dpg-...-a is not a valid connection URI.
+const databaseUrl=String(process.env.DATABASE_URL||'').trim();
+let databaseHost='';
+try { if(databaseUrl) databaseHost=new URL(databaseUrl).hostname; } catch {}
+if(!databaseUrl) console.warn('DATABASE_URL is missing. Add the full PostgreSQL connection URL in Render > backend service > Environment.');
+else if(!/^postgres(?:ql)?:$/.test((()=>{try{return new URL(databaseUrl).protocol}catch{return ''}})())) console.warn('DATABASE_URL is not a valid PostgreSQL URL. Copy the complete Internal Database URL / Primary connection string, including postgres:// or postgresql://.');
+else if(!databaseHost || !databaseHost.includes('.')) console.warn('DATABASE_URL hostname appears incomplete ('+ (databaseHost||'unreadable') +'). Replace it with the full database connection URL copied from the database dashboard; do not enter only the dpg-... hostname.');
+const pool=new Pool({connectionString:databaseUrl||undefined,ssl:databaseUrl?{rejectUnauthorized:false}:false,max:5,idleTimeoutMillis:30000,connectionTimeoutMillis:15000});
 const defaults={partners:[],wallet:{requests:[],wallets:{},commissionBalances:{},history:[],pvcFormFeesPaid:{}},services:[],resets:[],catalog:[],emailOtps:[],pvcOrders:[],documents:[]};
 function pvcAadhaarKey(){const v=String(process.env.PVC_AADHAAR_ENCRYPTION_KEY||'');if(!/^[0-9a-fA-F]{64}$/.test(v))throw new Error('PVC_AADHAAR_ENCRYPTION_KEY must be a 64-character hex key.');return Buffer.from(v,'hex');}
 function encryptAadhaar(value){const iv=crypto.randomBytes(12),cipher=crypto.createCipheriv('aes-256-gcm',pvcAadhaarKey(),iv);const data=Buffer.concat([cipher.update(value,'utf8'),cipher.final()]);return {iv:iv.toString('base64'),tag:cipher.getAuthTag().toString('base64'),data:data.toString('base64')};}
@@ -24,7 +32,9 @@ const legacyState={
  resets:readLegacy('password-reset-requests.json',[])
 };
 async function initDb(){
- if(!process.env.DATABASE_URL)throw new Error('DATABASE_URL is required. Add Neon Primary connection string in Render.');
+ if(!databaseUrl)throw new Error('DATABASE_URL is missing. In Render, open the PostgreSQL database and copy its complete Internal Database URL (or Neon Primary connection string) into the backend service Environment as DATABASE_URL.');
+  if(!/^postgres(?:ql)?:$/.test((()=>{try{return new URL(databaseUrl).protocol}catch{return ''}})()))throw new Error('DATABASE_URL is not a valid PostgreSQL connection URL. It must start with postgres:// or postgresql:// and include username, password, host and database name.');
+  if(!databaseHost || !databaseHost.includes('.'))throw new Error('DATABASE_URL contains an incomplete database hostname ('+(databaseHost||'unreadable')+'). Copy the FULL Internal Database URL from the database dashboard; do not use only the dpg-... hostname.');
  await pool.query(`CREATE TABLE IF NOT EXISTS nds_app_state (state_key TEXT PRIMARY KEY, state_value JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
  const c=await pool.connect();try{await c.query('BEGIN');await c.query("SELECT pg_advisory_xact_lock(hashtext('nisar-digital-services-init'))");
  for(const k of Object.keys(defaults)) {
@@ -455,4 +465,4 @@ app.get('/api/document-services/:reference',partnerAuth,async(q,s)=>{const rows=
 app.put('/api/document-services/:reference',partnerAuth,async(q,s)=>{const b=q.body||{};let result='missing';await updateState('documents',rows=>{const x=rows.find(v=>v.reference===q.params.reference&&v.partnerId===q.partner.partnerId);if(!x)return rows;if(x.editedAt){result='edited';return rows;}x.fullName=String(b.fullName||x.fullName).trim();x.details=b.details&&typeof b.details==='object'?b.details:x.details;x.photoData=typeof b.photoData==='string'?b.photoData:'';x.template=Math.max(1,Math.min(20,Number(b.template)||x.template||1));x.color=String(b.color||x.color||'pink').slice(0,30);x.editedAt=new Date().toISOString();result='ok';return rows;});if(result==='missing')return s.status(404).json({message:'Document not found.'});if(result==='edited')return s.status(409).json({message:'The one allowed edit has already been used.'});s.json({message:'Document updated successfully. You can download the updated PDF from History.'})});
 app.use('/api',(q,s)=>s.status(404).json({message:'API route not found'}));app.use((e,q,s,n)=>{console.error(e);s.status(500).json({message:'Internal server error'})});
 const PORT=process.env.PORT||3000;
-initDb().then(()=>app.listen(PORT,()=>console.log('NISAR API connected to PostgreSQL and listening on '+PORT))).catch(e=>{console.error('Database initialization failed:',e.message);process.exit(1)});
+initDb().then(()=>app.listen(PORT,()=>console.log('NISAR API connected to PostgreSQL and listening on '+PORT))).catch(e=>{console.error('Database initialization failed:',e.message);if(/ENOTFOUND|getaddrinfo/i.test(String(e.message)))console.error('ACTION REQUIRED: Render could not resolve the DATABASE_URL host. In the PostgreSQL database dashboard copy the full Internal Database URL, then set it as DATABASE_URL in the nisar-digital-services-api service Environment. Save and redeploy. Do not change application data or create a new database.');process.exit(1)});

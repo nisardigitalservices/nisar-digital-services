@@ -647,6 +647,11 @@
     village.addEventListener('click',()=>{ if(village.options.length===1 && /^\d{6}$/.test(pinInput.value)) loadVillages(); },{once:false});
     loadStates();
   }
+  window.NDSInitServiceGeo=function(){
+    const form=document.querySelector('#serviceForm');
+    if(!form)return;
+    ensure(form,{state:'[name="state"]',district:'[name="district"]',city:'[name="mandal"]',post:'[name="postOffice"]',village:'[name="village"]',cityName:'mandal',postName:'postOffice',villageName:'village',pin:'[name="pinCode"]',pinName:'pinCode',pinId:'manualServicePinCode',after:'[name="address"]'});
+  };
   function init(){
     ensure(document.querySelector('#partnerRegisterForm'),{
       state:'#partnerState',district:'#partnerDistrict',city:'[name="city"]',

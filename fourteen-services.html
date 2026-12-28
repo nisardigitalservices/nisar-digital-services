@@ -18,7 +18,7 @@ const manual=[['manual-pan','🪪','Manual PAN','₹200','PAN application form']
 const automatic=[['rc-find','🚘','RC Find / RC PDF','₹80','Vehicle registration lookup'],['dl-find','🚗','DL Find / DL PDF','₹80','Driving licence lookup'],['pan-find','🪪','PAN Find','₹80','Authorized PAN record lookup'],['voter-find','🗳️','Voter ID Find','₹120','EPIC number lookup'],['ayushman-card','🏥','Ayushman Card','₹80','Beneficiary lookup'],['farmer-id','🌾','Farmer ID','₹150','Farmer record lookup'],['eshram-card','👷','e-Shram Card','₹120','UAN / registration lookup'],['udid-card','♿','UDID Card','₹150','UDID record lookup'],['mobile-details','📱','Mobile Details','₹200','Consent-based verification'],['pan-aadhaar-find','🔗','PAN to Aadhaar Find','₹450','Permitted link-status lookup']];
 const fieldSets={
 'rc-find':[{n:'rcNumber',l:'RC Number',p:'Enter vehicle registration number',r:true}],
-'dl-find':[{n:'dlNumber',l:'Driving Licence Number',p:'Enter DL number',r:true}],
+'dl-find':[{n:'dlNumber',l:'Driving Licence Number',p:'Enter DL number',r:true},{n:'dob',l:'Date of Birth (DOB)',p:'Select date of birth',type:'date',r:true}],
 'pan-find':[{n:'fullName',l:'Full Name',p:'Enter full name',r:true},{n:'aadhaarNumber',l:'Aadhaar Number',p:'Enter Aadhaar number',r:true}],
 'voter-find':[{n:'voterIdNumber',l:'Voter ID Number (EPIC)',p:'Enter EPIC number',r:true}],
 'ayushman-card':[{n:'ayushmanNumber',l:'Ayushman Number',p:'Enter Ayushman number',g:'ayushman-choice'},{n:'aadhaarNumber',l:'Aadhaar Number',p:'Enter Aadhaar number',g:'ayushman-choice'}],

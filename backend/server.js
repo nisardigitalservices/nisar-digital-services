@@ -455,10 +455,27 @@ const specialServices={
  'mobile-details':{name:'Mobile Details',kind:'automatic',price:200,provider:'MOBILE_LOOKUP_URL'},
  'pan-aadhaar-find':{name:'PAN to Aadhaar Find',kind:'automatic',price:450,provider:'PAN_AADHAAR_LOOKUP_URL'}
 };
+// One-time activation for the complete 14 Special Services module (per Partner ID).
+// Existing per-service prices and commissions below remain unchanged.
+app.post('/api/special-services/activate',partnerAuth,async(q,s)=>{
+ const mobile=q.partner.mobile,partnerId=q.partner.partnerId,fee=300;let result={alreadyPaid:false,balance:0};
+ await updateState('wallet',wallet=>{
+  wallet.wallets=wallet.wallets||{};wallet.history=wallet.history||[];wallet.specialServicesActivationFees=wallet.specialServicesActivationFees||{};
+  const current=Number(wallet.wallets[mobile]||0);
+  if(wallet.specialServicesActivationFees[partnerId]){result={alreadyPaid:true,balance:current,paidAt:wallet.specialServicesActivationFees[partnerId]};return wallet;}
+  if(current<fee){result={insufficient:true,balance:current,required:fee};return wallet;}
+  const now=new Date().toISOString();wallet.wallets[mobile]=current-fee;wallet.specialServicesActivationFees[partnerId]=now;
+  wallet.history.push({id:'SPACT-'+partnerId+'-'+Date.now(),mobile,partnerId,amount:-fee,type:'Special Services one-time activation',serviceName:'14 Special Services — one-time activation',status:'₹300 activation paid; all 14 services unlocked',createdAt:now});
+  result={alreadyPaid:false,balance:wallet.wallets[mobile],paidAt:now};return wallet;
+ });
+ if(result.insufficient)return s.status(402).json({message:`One-time activation requires ₹300. Current wallet balance ₹${result.balance}. Please recharge and try again.`,required:300,balance:result.balance});
+ s.json({message:result.alreadyPaid?'14 Special Services are already activated.':'₹300 one-time activation successful. All 14 Special Services are unlocked.',alreadyPaid:result.alreadyPaid,activationFee:result.alreadyPaid?0:300,balance:result.balance,paidAt:result.paidAt});
+});
 app.get('/api/special-services',partnerAuth,(q,s)=>s.json({services:Object.entries(specialServices).map(([id,x])=>({id,...x,available:x.kind==='manual'?x.price!==null:!!process.env[x.provider]}))}));
 app.get('/api/special-services/history',partnerAuth,async(q,s)=>{const rows=await getState('specialRequests');s.json({entries:rows.filter(x=>x.partnerId===q.partner.partnerId).slice(-100).reverse().map(({photoData,...x})=>({...x,hasPhoto:!!photoData}))})});
 app.post('/api/special-services/submit',partnerAuth,async(q,s)=>{
  const b=q.body||{},id=String(b.serviceId||''),cfg=specialServices[id];
+ const activationWallet=await getWallet();if(!(activationWallet.specialServicesActivationFees||{})[q.partner.partnerId])return s.status(403).json({message:'Activate 14 Special Services first. The one-time ₹300 activation has not been paid.'});
  if(!cfg||cfg.kind!=='manual')return s.status(400).json({message:'Invalid manual service.'});
  if(cfg.price===null)return s.status(409).json({message:'Manual Voter ID price is not configured. No amount has been deducted.'});
  const fullName=String(b.fullName||'').trim();if(fullName.length<2)return s.status(400).json({message:'Applicant full name is required.'});
@@ -470,7 +487,7 @@ app.post('/api/special-services/submit',partnerAuth,async(q,s)=>{
  rows.push({reference,serviceId:id,serviceName:cfg.name,partnerId:q.partner.partnerId,partnerRole:q.partner.role,fullName,details:safeDetails,photoData,amount,commission,balanceAfterPayment:wallet.wallets[mobile],status:'Application summary ready',idempotencyKey:idem,createdAt:now});await c.query("UPDATE nds_app_state SET state_value=$1::jsonb,updated_at=NOW() WHERE state_key='wallet'",[JSON.stringify(wallet)]);await c.query("UPDATE nds_app_state SET state_value=$1::jsonb,updated_at=NOW() WHERE state_key='specialRequests'",[JSON.stringify(rows)]);await c.query('COMMIT');balance=wallet.wallets[mobile];
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}s.status(201).json({message:'Payment successful. Non-government application summary is ready.',reference,amount,commission,balance,pdfUrl:'/api/special-services/'+reference+'/pdf'});
 });
-app.post('/api/special-services/lookup',partnerAuth,async(q,s)=>{const b=q.body||{},id=String(b.serviceId||''),cfg=specialServices[id];if(!cfg||cfg.kind!=='automatic')return s.status(400).json({message:'Invalid automatic service.'});const endpoint=process.env[cfg.provider];if(!endpoint)return s.status(503).json({status:'provider_not_configured',message:'Authorized provider API is not configured. No wallet amount has been deducted.'});return s.status(501).json({status:'provider_adapter_required',message:'Provider URL is configured, but its documented authentication and response schema must be connected before lookups can run. No amount has been deducted.'});});
+app.post('/api/special-services/lookup',partnerAuth,async(q,s)=>{const activationWallet=await getWallet();if(!(activationWallet.specialServicesActivationFees||{})[q.partner.partnerId])return s.status(403).json({message:'Activate 14 Special Services first. The one-time ₹300 activation has not been paid.'});const b=q.body||{},id=String(b.serviceId||''),cfg=specialServices[id];if(!cfg||cfg.kind!=='automatic')return s.status(400).json({message:'Invalid automatic service.'});const endpoint=process.env[cfg.provider];if(!endpoint)return s.status(503).json({status:'provider_not_configured',message:'Authorized provider API is not configured. No wallet amount has been deducted.'});return s.status(501).json({status:'provider_adapter_required',message:'Provider URL is configured, but its documented authentication and response schema must be connected before lookups can run. No amount has been deducted.'});});
 function jpegDimensions(buf){try{let i=2;while(i<buf.length){if(buf[i]!==0xFF){i++;continue;}const marker=buf[i+1];i+=2;if(marker===0xD8||marker===0xD9)continue;const len=buf.readUInt16BE(i);if([0xC0,0xC1,0xC2,0xC3,0xC5,0xC6,0xC7,0xC9,0xCA,0xCB,0xCD,0xCE,0xCF].includes(marker))return {height:buf.readUInt16BE(i+3),width:buf.readUInt16BE(i+5)};i+=len;} }catch(_){}return {width:600,height:800};}
 function pdfEscape(v){return String(v??'').replace(/[^\x20-\x7E]/g,' ').replace(/([\\()])/g,'\\$1').slice(0,150)}
 app.get('/api/special-services/:reference/pdf',partnerAuth,async(q,s)=>{

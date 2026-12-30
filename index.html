@@ -41,6 +41,15 @@ body{background:#eef3f8;color:var(--portal-ink)}
 .hero-copy{order:1;width:100%;text-align:center}.hero-copy .stats{justify-content:center}.hero-copy h1{margin:8px 0}.hero-copy p{max-width:760px;margin:8px auto}
 .hero .nds-announcement-ticker{order:2;width:min(100%,1050px);margin:10px auto 0}
 @media(max-width:700px){.hero{padding:18px 14px 20px}.heroMark{display:block;font-size:19px;padding:12px 22px;min-width:190px}.hero-copy h1{font-size:clamp(24px,7vw,34px)}.hero-copy .stats{gap:18px;flex-wrap:wrap;justify-content:center}}
+/* NISAR live ambient lighting: decorative glow stays behind the existing banner and content. */
+.homepage-hero{position:relative;isolation:isolate;overflow:hidden;}
+.homepage-hero::before{content:"";position:absolute;inset:-45%;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 18% 22%,rgba(80,220,255,.52),transparent 27%),radial-gradient(ellipse at 78% 25%,rgba(255,80,190,.42),transparent 26%),radial-gradient(ellipse at 55% 85%,rgba(255,220,90,.30),transparent 30%),radial-gradient(ellipse at 90% 80%,rgba(80,130,255,.40),transparent 25%);filter:blur(24px);opacity:.9;animation:ndsLiveGlow 9s ease-in-out infinite alternate;}
+.homepage-hero::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:linear-gradient(115deg,transparent 15%,rgba(255,255,255,.18) 48%,transparent 68%);transform:translateX(-110%);animation:ndsLightSweep 7s ease-in-out infinite;}
+.homepage-hero>*{position:relative;z-index:1;}
+@keyframes ndsLiveGlow{0%{transform:translate3d(-2%,0,0) scale(.96);filter:blur(26px) hue-rotate(0deg)}50%{transform:translate3d(2%,2%,0) scale(1.04);filter:blur(32px) hue-rotate(18deg)}100%{transform:translate3d(-1%,1%,0) scale(1);filter:blur(24px) hue-rotate(-14deg)}}
+@keyframes ndsLightSweep{0%,18%{transform:translateX(-110%);opacity:0}38%{opacity:.75}62%,100%{transform:translateX(110%);opacity:0}}
+@media(prefers-reduced-motion:reduce){.homepage-hero::before,.homepage-hero::after{animation:none}}
+
 </style></head><body>
 
 <header class="top"><a class="brand" href="#"><span class="logo">N</span><span><b>GOVERNMENT & DIGITAL SERVICES</b><small>ALL INDIA DIGITAL SERVICE PORTAL</small></span></a><div class="tools"><select id="language" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="te">తెలుగు</option><option value="ur">اردو</option><option value="ml">മലയാളം</option><option value="ta">தமிழ்</option><option value="kn">ಕನ್ನಡ</option><option value="mr">मराठी</option><option value="bn">বাংলা</option><option value="pa">ਪੰਜਾਬੀ</option></select><a class="login" id="headerPartnerLogin" href="#partnerGate">Retailer / Distributor Login</a><button class="login header-logout" id="headerLogout" type="button" hidden>Logout</button></div></header>

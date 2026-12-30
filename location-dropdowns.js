@@ -291,6 +291,9 @@
     },true);
     district.addEventListener('focus',()=>{if(state.value && district.options.length===1)loadDistrictsForSelectedState();});
     district.addEventListener('click',()=>{if(state.value && district.options.length===1)loadDistrictsForSelectedState();});
+    // Retry the Mandal request when a user reopens a failed/empty dropdown.
+    city.addEventListener('focus',()=>{if(district.value && city.options.length===1)district.dispatchEvent(new Event('change',{bubbles:true}));});
+    city.addEventListener('click',()=>{if(district.value && city.options.length===1)district.dispatchEvent(new Event('change',{bubbles:true}));});
     function districtAliases(value){
       const base=String(value||'').trim();
       const candidates=[base,
@@ -298,6 +301,8 @@
         base.replace(/\s+District$/i,'').trim(),
         base.replace(/\s+\(.*?\)$/,'').trim(),
         base.replace(/[.,]/g,'').replace(/\s+/g,' ').trim()];
+      if(/annamayya/i.test(base))
+        candidates.push('Annamayya','Annamayya District','Rayachoti');
       if(/ysr|kadapa|cuddapah/i.test(base))
         candidates.push('YSR','Y.S.R.','YSR Kadapa','Y.S.R. Kadapa','Kadapa','Cuddapah');
       const seen=new Set();

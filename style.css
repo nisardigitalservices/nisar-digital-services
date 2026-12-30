@@ -28,6 +28,12 @@ dialog{max-width:min(94vw,680px);max-height:88vh;overflow:auto}
 
 /* Full-screen service application form */
 #applyDialog{width: min(1100px,98vw);max-width:98vw;height:94vh;max-height:94vh;overflow:auto;padding:30px 36px;border-radius:18px}
+#applyDialog{background:linear-gradient(180deg,#f8fbff 0%,#fff 180px);border:1px solid #d7e5f1;box-shadow:0 24px 80px #102d4d40;}
+#applyDialog::backdrop{background:rgba(8,25,44,.68);backdrop-filter:blur(5px)}
+#applyDialog #applyName{color:#163f67;margin:4px 0 6px;font-size:clamp(21px,3vw,28px)}
+#applyDialog #applyCategory{color:#688096;margin:0 0 18px;padding-bottom:13px;border-bottom:1px solid #e2ebf3}
+#applyDialog #applyForm{background:#fff;border:1px solid #e1eaf2;border-radius:14px;padding:18px;box-shadow:0 5px 18px #173e6308}
+
 #applyDialog #applyForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px}
 #applyDialog #applyForm>label{display:grid;gap:7px;font-size:13px;font-weight:750}
 #applyDialog #applyForm input,#applyDialog #applyForm textarea{width:100%;min-height:48px;padding:13px 14px}

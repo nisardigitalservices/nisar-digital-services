@@ -302,7 +302,7 @@
         base.replace(/\s+\(.*?\)$/,'').trim(),
         base.replace(/[.,]/g,'').replace(/\s+/g,' ').trim()];
       if(/annamayya/i.test(base))
-        candidates.push('Annamayya','Annamayya District','Rayachoti');
+        candidates.push('Annamayya','Annamayya District','Annamayya (Rayachoti)','Rayachoti','YSR Kadapa','Kadapa','Cuddapah');
       if(/ysr|kadapa|cuddapah/i.test(base))
         candidates.push('YSR','Y.S.R.','YSR Kadapa','Y.S.R. Kadapa','Kadapa','Cuddapah');
       const seen=new Set();
@@ -349,7 +349,7 @@
       // The user's verified T. Sundupalle PO directory is local data. Return it
       // immediately instead of waiting for the remote postal API and then
       // replacing the remote result with this same local list.
-      if(selectedMandalText.includes('tsundupalle') && selectedStateText.includes('andhrapradesh') && /kadapa|cuddapah|ysr/.test(selectedDistrictText)){
+      if(selectedMandalText.includes('tsundupalle') && selectedStateText.includes('andhrapradesh') && /kadapa|cuddapah|ysr|annamayya/.test(selectedDistrictText)){
         const localOffices=[
           ['Besthapalli B.O','516129'],['Gutta Kinda Racha Palli B.O','516129'],['Jangampalli B.O','516129'],
           ['Madithadu B.O','516129'],['Mudumpadu B.O','516129'],['Peddabidiki B.O','516129'],
@@ -447,7 +447,7 @@
         const selectedDistrictText = norm(district.value || (district.options[district.selectedIndex] && district.options[district.selectedIndex].text));
         // Exact user-confirmed Post Office roster for T. Sundupalle Mandal only.
         // Keep the 9 offices under 516129 and 11 offices under 516130 separate.
-        if(selectedMandalText.includes('tsundupalle') && selectedStateText.includes('andhrapradesh') && /kadapa|cuddapah|ysr/.test(selectedDistrictText)){
+        if(selectedMandalText.includes('tsundupalle') && selectedStateText.includes('andhrapradesh') && /kadapa|cuddapah|ysr|annamayya/.test(selectedDistrictText)){
           const mandalOffices=[
             ['Besthapalli B.O','516129'],['Gutta Kinda Racha Palli B.O','516129'],['Jangampalli B.O','516129'],
             ['Madithadu B.O','516129'],['Mudumpadu B.O','516129'],['Peddabidiki B.O','516129'],

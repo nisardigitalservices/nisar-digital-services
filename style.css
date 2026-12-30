@@ -421,3 +421,20 @@ body:has(#servicesPanel:not([hidden])) #dashboardSupport{display:none!important}
 /* Responsive form layouts only: service application and partner registration */
 @media(max-width:700px){#applyDialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;padding:16px 12px;border-radius:0}#applyDialog #applyForm,#partnerRegisterForm{grid-template-columns:minmax(0,1fr)}#applyDialog #applyForm>label,#partnerRegisterForm>label{grid-column:1/-1;min-width:0}#applyDialog #applyForm input,#applyDialog #applyForm select,#applyDialog #applyForm textarea,#partnerRegisterForm input,#partnerRegisterForm select{width:100%;max-width:100%;min-width:0;font-size:16px}#applyDialog #applyForm>button,#partnerRegisterForm>button{width:100%;min-height:46px}#partnerRegisterDialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;padding:16px 12px;border-radius:0}#partnerRegisterForm .otp-row{grid-template-columns:minmax(0,1fr)}#partnerRegisterForm .otp-row>*{min-width:0}#applyDialog .close,#partnerRegisterDialog .close{position:sticky;top:0}}
 @media(min-width:701px){#applyDialog #applyForm,#partnerRegisterForm{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Full dashboard pages for every service form and partner registration. */
+#applyDialog,#partnerRegisterDialog{position:fixed;inset:0;margin:0;width:100vw;max-width:100vw;height:100vh;height:100dvh;max-height:100vh;max-height:100dvh;border:0;border-radius:0;padding:22px clamp(16px,4vw,56px) 38px;overflow:auto;background:linear-gradient(180deg,#f7fbff 0%,#fff 220px);box-shadow:none;}
+#applyDialog::backdrop,#partnerRegisterDialog::backdrop{background:#102442;backdrop-filter:none;}
+#applyDialog .dashboard-back,#partnerRegisterDialog .dashboard-back{position:sticky;top:0;float:none;display:inline-flex;align-items:center;justify-content:center;width:auto;height:42px;padding:0 16px;margin:0 0 18px;border-radius:10px;background:#155fc6;color:#fff;font-size:14px;font-weight:800;}
+#applyDialog #applyForm,#partnerRegisterForm{max-width:1500px;margin:0 auto;}
+#applyDialog>h2,#applyDialog>p,#partnerRegisterDialog>h2,#partnerRegisterDialog>p{max-width:1500px;margin-left:auto;margin-right:auto;}
+#partnerRegisterDialog #partnerRegisterForm{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px;}
+#partnerRegisterDialog #partnerRegisterForm .otp-row,#partnerRegisterDialog #partnerRegisterForm>p,#partnerRegisterDialog #partnerRegisterForm>button{grid-column:1/-1;}
+@media(max-width:700px){#applyDialog,#partnerRegisterDialog{padding:14px 12px 28px;}#partnerRegisterDialog #partnerRegisterForm{grid-template-columns:1fr;}#partnerRegisterDialog #partnerRegisterForm .otp-row,#partnerRegisterDialog #partnerRegisterForm>p,#partnerRegisterDialog #partnerRegisterForm>button{grid-column:1;}}
+
+/* Requested alternating live-light effect over the rotating NISAR banner. */
+.homepage-hero .hero-banner-carousel{position:relative;isolation:isolate;}
+.homepage-hero .hero-banner-carousel::after{content:"";position:absolute;inset:0;pointer-events:none;border:3px solid transparent;border-radius:inherit;animation:ndsLiveLighting 2s steps(1,end) infinite;}
+@keyframes ndsLiveLighting{0%,49%{border-color:#00e5ff;box-shadow:inset 0 0 18px #00e5ff88,0 0 20px #00e5ff99;}50%,100%{border-color:#ff2bd6;box-shadow:inset 0 0 18px #ff2bd688,0 0 20px #ff2bd699;}}
+@media(prefers-reduced-motion:reduce){.homepage-hero .hero-banner-carousel::after{animation:none;border-color:#00bcd4;}}

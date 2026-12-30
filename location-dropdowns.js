@@ -343,6 +343,18 @@
       postalCache.set(url,pending);
       try{return await pending;}catch(err){postalCache.delete(url);throw err;}
     }
+    // India Post's public directory is a second source when the LGD-mirror postal API
+    // is unavailable or has no matching district result (notably Annamayya).
+    async function indiaPostDistrictRequest(districtName){
+      const url='https://api.postalpincode.in/postoffice/'+encodeURIComponent(districtName);
+      const response=await fetch(url,{mode:'cors',cache:'force-cache'});
+      if(!response.ok) throw new Error('India Post directory HTTP '+response.status);
+      const body=await response.json();
+      const records=Array.isArray(body)?body:[];
+      const offices=records.flatMap(x=>Array.isArray(x.PostOffice)?x.PostOffice:[]);
+      if(!offices.length) throw new Error('India Post returned no Post Offices for '+districtName);
+      return offices.map(x=>({name:first(x,['Name','name','OfficeName','officename']),pin:first(x,['Pincode','pincode','PIN']),district:first(x,['District','district']),state:first(x,['State','state'])})).filter(x=>x.name);
+    }
     async function loadPostOffices(){
       const requestId=++postRequestId;
       const selectedMandalText=norm(city.value), selectedStateText=norm(state.value), selectedDistrictText=norm(district.value);
@@ -459,7 +471,23 @@
           ];
           offices=mandalOffices.map(([name,pin])=>({name,pin,district:'Y.S.R. Kadapa'}));
         }
-        if(!offices.length) throw lastError || new Error('No matching post offices. Tried '+aliases.join(', ')+'; last filter '+usedFilter);
+        // Secondary directory fallback: try the selected district name first, then
+        // normalized aliases. Keep district/state filtering to avoid mixing districts.
+        if(!offices.length){
+          const fallbackNames=/annamayya/i.test(selectedDistrict)?['Annamayya','Annamayya District']:aliases;
+          const fallbackResults=await Promise.allSettled(fallbackNames.map(indiaPostDistrictRequest));
+          const fallbackRows=fallbackResults.filter(x=>x.status==='fulfilled').flatMap(x=>x.value);
+          const wanted=new Set(fallbackNames.map(norm));
+          const uniqueFallback=new Map();
+          fallbackRows.forEach(x=>{
+            const d=norm(x.district), st=norm(x.state);
+            const districtOK=!d||wanted.has(d)||(/annamayya/i.test(selectedDistrict)&&d.includes('annamayya'));
+            const stateOK=!st||st==='andhrapradesh';
+            if(districtOK&&stateOK){const key=norm(x.name)+'|'+String(x.pin||'');if(!uniqueFallback.has(key))uniqueFallback.set(key,x);}
+          });
+          offices=[...uniqueFallback.values()].sort((a,b)=>a.name.localeCompare(b.name,'en'));
+        }
+        if(!offices.length) throw lastError || new Error('No matching post offices. Tried '+aliases.join(', ')+' and India Post directory; last filter '+usedFilter);
         if(requestId!==postRequestId || district.value!==selectedDistrict || state.value!==selectedState || city.value!==selectedCity)return;
         fill(post,'Select Post Office',offices.map(x=>({
           name:x.name,code:x.pin||''

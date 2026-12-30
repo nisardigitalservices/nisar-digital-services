@@ -438,3 +438,50 @@ body:has(#servicesPanel:not([hidden])) #dashboardSupport{display:none!important}
 .homepage-hero .hero-banner-carousel::after{content:"";position:absolute;inset:0;pointer-events:none;border:3px solid transparent;border-radius:inherit;animation:ndsLiveLighting 2s steps(1,end) infinite;}
 @keyframes ndsLiveLighting{0%,49%{border-color:#00e5ff;box-shadow:inset 0 0 18px #00e5ff88,0 0 20px #00e5ff99;}50%,100%{border-color:#ff2bd6;box-shadow:inset 0 0 18px #ff2bd688,0 0 20px #ff2bd699;}}
 @media(prefers-reduced-motion:reduce){.homepage-hero .hero-banner-carousel::after{animation:none;border-color:#00bcd4;}}
+
+
+/* NISAR live 3D LED lighting across the complete rotating banner frame */
+.homepage-hero .hero-banner-carousel{position:relative;isolation:isolate;overflow:hidden}
+.homepage-hero .hero-banner-carousel::before{
+ content:"";position:absolute;inset:5px;border-radius:14px;pointer-events:none;z-index:3;
+ background:conic-gradient(from 0deg,transparent 0 8%,#21e6ff 12%,transparent 17%,#ffdf54 23%,transparent 29%,#ff42c8 35%,transparent 42%,#68ff8d 50%,transparent 57%,#21e6ff 65%,transparent 72%,#ffdf54 80%,transparent 88%,#ff42c8 95%,transparent);
+ filter:blur(5px);opacity:.22;animation:ndsLedOrbit 5s linear infinite,ndsLedPulse 2s ease-in-out infinite;
+}
+.homepage-hero .nds-led-orbit{
+ position:absolute;inset:0;z-index:4;pointer-events:none;border-radius:16px;
+ background:conic-gradient(from 0deg,transparent 0 72%,rgba(255,255,255,.95) 76%,#4cf5ff 79%,transparent 83%,transparent 100%);
+ filter:drop-shadow(0 0 5px #39eaff) drop-shadow(0 0 12px #ff4bd2);
+ animation:ndsLedOrbit 3.8s linear infinite;
+}
+.homepage-hero .nds-led-points{
+ position:absolute;inset:8px;z-index:4;pointer-events:none;border-radius:12px;
+ background:
+ radial-gradient(circle,#fff 0 1.5px,rgba(51,231,255,.95) 2px,transparent 5px) 0 0/38px 34px,
+ radial-gradient(circle,#fff 0 1px,rgba(255,66,200,.95) 2px,transparent 5px) 19px 17px/38px 34px;
+ opacity:.22;filter:drop-shadow(0 0 4px #2deaff);
+ animation:ndsLedPoints 2s ease-in-out infinite,ndsLedOrbit 18s linear infinite;
+}
+.homepage-hero .hero-banner-carousel.nds-banner-changing::before,
+.homepage-hero .hero-banner-carousel.nds-banner-changing .nds-led-points{animation-duration:1.1s,.75s}
+@keyframes ndsLedOrbit{to{transform:rotate(360deg)}}
+@keyframes ndsLedPulse{0%,100%{opacity:.18;filter:blur(6px) brightness(.8)}50%{opacity:.9;filter:blur(2px) brightness(1.7)}}
+@keyframes ndsLedPoints{0%,100%{opacity:.18;background-size:28px 26px,28px 26px}50%{opacity:1;background-size:48px 42px,48px 42px}}
+@media(prefers-reduced-motion:reduce){
+ .homepage-hero .hero-banner-carousel::before,.homepage-hero .nds-led-orbit,.homepage-hero .nds-led-points{animation:none}
+}
+
+/* Partner application: never clip the full form on small screens or desktop */
+#partnerRegisterDialog{
+ box-sizing:border-box;width:min(1100px,98vw);max-width:98vw;
+ height:min(96dvh,1000px);max-height:96dvh;overflow-x:hidden;overflow-y:auto;
+ padding:clamp(16px,3vw,32px);overscroll-behavior:contain;
+}
+#partnerRegisterForm{width:100%;min-width:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+#partnerRegisterForm>*{min-width:0}
+#partnerRegisterForm input,#partnerRegisterForm select{box-sizing:border-box;max-width:100%}
+#partnerRegisterDialog .dashboard-back{position:sticky;top:0;z-index:10}
+@media(max-width:650px){
+ #partnerRegisterDialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;padding:14px 14px 24px;border-radius:0}
+ #partnerRegisterForm{grid-template-columns:minmax(0,1fr);gap:12px}
+ #partnerRegisterForm .otp-row{grid-column:1/-1;display:grid;grid-template-columns:1fr;gap:9px}
+}

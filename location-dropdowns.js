@@ -353,7 +353,7 @@
       const records=Array.isArray(body)?body:[];
       const offices=records.flatMap(x=>Array.isArray(x.PostOffice)?x.PostOffice:[]);
       if(!offices.length) throw new Error('India Post returned no Post Offices for '+districtName);
-      return offices.map(x=>({name:first(x,['Name','name','OfficeName','officename']),pin:first(x,['Pincode','pincode','PIN']),district:first(x,['District','district']),state:first(x,['State','state'])})).filter(x=>x.name);
+      return offices.map(x=>({name:first(x,['Name','name','OfficeName','officename']),pin:first(x,['Pincode','pincode','PIN']),district:first(x,['District','district']),state:first(x,['State','state']),taluk:first(x,['Taluk','taluk','Block','block','SubDistrict','subdistrict'])})).filter(x=>x.name);
     }
     async function loadPostOffices(){
       const requestId=++postRequestId;
@@ -486,6 +486,20 @@
             if(districtOK&&stateOK){const key=norm(x.name)+'|'+String(x.pin||'');if(!uniqueFallback.has(key))uniqueFallback.set(key,x);}
           });
           offices=[...uniqueFallback.values()].sort((a,b)=>a.name.localeCompare(b.name,'en'));
+          const mandalNorm=norm(selectedCity);
+          const withMandal=offices.filter(x=>x.taluk && norm(x.taluk)===mandalNorm);
+          if(withMandal.length) offices=withMandal;
+        }
+        if(/annamayya/i.test(selectedDistrict)){
+          try{
+            const annamayyaRows=await indiaPostDistrictRequest('Annamayya');
+            const mandalNorm=norm(selectedCity);
+            const scoped=annamayyaRows.filter(x=>x.taluk && norm(x.taluk)===mandalNorm);
+            const sourceRows=scoped.length?scoped:annamayyaRows;
+            const merged=new Map(offices.map(x=>[norm(x.name)+'|'+String(x.pin||''),x]));
+            sourceRows.forEach(x=>{const key=norm(x.name)+'|'+String(x.pin||'');if(!merged.has(key))merged.set(key,x);});
+            offices=[...merged.values()].sort((a,b)=>a.name.localeCompare(b.name,'en'));
+          }catch(e){console.warn('NISAR Annamayya directory fallback:',e);}
         }
         if(!offices.length) throw lastError || new Error('No matching post offices. Tried '+aliases.join(', ')+' and India Post directory; last filter '+usedFilter);
         if(requestId!==postRequestId || district.value!==selectedDistrict || state.value!==selectedState || city.value!==selectedCity)return;
@@ -616,10 +630,22 @@
         });
         const list=normaliseVillageRows(matching);
         if(list.length){
-          fill(village,'Select Village ('+list.length+' matched records)',list,false);
+          fill(village,'Select Village ('+list.length+' Post Office-matched)',list,false);
           return;
         }
-        lastError=new Error('No source records explicitly match selected Post Office '+postName+', Mandal '+selectedMandal.name+' and PIN '+pin);
+        /* Fallback for district directories whose LGD village feed has no PO-name
+           field: show only villages matching both the selected Mandal and PIN.
+           The label makes clear this is not an official delivery-beat mapping. */
+        const mandalPinRows=raw.filter(x=>{
+          const rowPin=String(first(x,pinKeys)||'').replace(/\D/g,'');
+          return rowPin===pin && rowMatchesMandal(x);
+        });
+        const mandalPinList=normaliseVillageRows(mandalPinRows);
+        if(mandalPinList.length){
+          fill(village,'Select Village ('+mandalPinList.length+' Mandal + PIN matched)',mandalPinList,false);
+          return;
+        }
+        lastError=new Error('No source records match selected Post Office '+postName+', Mandal '+selectedMandal.name+' and PIN '+pin);
       }catch(err){lastError=err;}
 
       // Fallback PIN query is accepted only if its records explicitly identify
@@ -636,7 +662,16 @@
         });
         const list=normaliseVillageRows(matching);
         if(list.length){
-          fill(village,'Select Village ('+list.length+' matched records)',list,false);
+          fill(village,'Select Village ('+list.length+' Post Office-matched)',list,false);
+          return;
+        }
+        const mandalPinRows=raw.filter(x=>{
+          const rowPin=String(first(x,pinKeys)||'').replace(/\D/g,'');
+          return rowPin===pin && rowMatchesMandal(x);
+        });
+        const mandalPinList=normaliseVillageRows(mandalPinRows);
+        if(mandalPinList.length){
+          fill(village,'Select Village ('+mandalPinList.length+' Mandal + PIN matched)',mandalPinList,false);
           return;
         }
         lastError=new Error('PIN lookup did not provide verifiable Post Office + Mandal matched villages');

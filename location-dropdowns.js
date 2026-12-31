@@ -492,14 +492,31 @@
         }
         if(/annamayya/i.test(selectedDistrict)){
           try{
+            // Annamayya must be scoped to the already-selected Mandal. The
+            // earlier implementation merged the entire district directory
+            // when the Taluk field was absent, which leaked other Mandals'
+            // post offices into the selected Mandal.
             const annamayyaRows=await indiaPostDistrictRequest('Annamayya');
             const mandalNorm=norm(selectedCity);
-            const scoped=annamayyaRows.filter(x=>x.taluk && norm(x.taluk)===mandalNorm);
-            const sourceRows=scoped.length?scoped:annamayyaRows;
-            const merged=new Map(offices.map(x=>[norm(x.name)+'|'+String(x.pin||''),x]));
-            sourceRows.forEach(x=>{const key=norm(x.name)+'|'+String(x.pin||'');if(!merged.has(key))merged.set(key,x);});
-            offices=[...merged.values()].sort((a,b)=>a.name.localeCompare(b.name,'en'));
-          }catch(e){console.warn('NISAR Annamayya directory fallback:',e);}
+            const mandalAliases=new Set([
+              mandalNorm,
+              mandalNorm.replace(/palle$/,'palli'),
+              mandalNorm.replace(/palli$/,'palle'),
+              mandalNorm.replace(/valmikipuram/,'vayalpad')
+            ]);
+            const scoped=annamayyaRows.filter(x=>{
+              const taluk=norm(x.taluk);
+              return taluk && [...mandalAliases].some(a=>a===taluk || a.includes(taluk) || taluk.includes(a));
+            });
+            if(scoped.length){
+              const merged=new Map(scoped.map(x=>[norm(x.name)+'|'+String(x.pin||''),x]));
+              // Keep only records from the selected Mandal; never merge the
+              // unfiltered district-wide result back into this dropdown.
+              offices=[...merged.values()].sort((a,b)=>a.name.localeCompare(b.name,'en'));
+            } else if(!offices.length) {
+              throw new Error('India Post directory did not return Mandal/Taluk mapping for '+selectedCity);
+            }
+          }catch(e){console.warn('NISAR Annamayya Mandal-scoped directory:',e);}
         }
         if(!offices.length) throw lastError || new Error('No matching post offices. Tried '+aliases.join(', ')+' and India Post directory; last filter '+usedFilter);
         if(requestId!==postRequestId || district.value!==selectedDistrict || state.value!==selectedState || city.value!==selectedCity)return;

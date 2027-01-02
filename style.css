@@ -523,3 +523,48 @@ body:has(#servicesPanel:not([hidden])) #dashboardSupport{display:none!important}
     font-size: 16px !important;
   }
 }
+
+
+/* Final correction: full-width Retailer / Distributor registration page */
+#partnerRegisterDialog{
+  width:96vw !important;
+  max-width:1500px !important;
+  min-width:min(96vw, 900px) !important;
+  height:94vh !important;
+  max-height:94vh !important;
+  margin:auto !important;
+  padding:34px clamp(24px,3vw,52px) !important;
+  overflow:auto !important;
+  box-sizing:border-box !important;
+}
+#partnerRegisterDialog::backdrop{background:rgba(12,30,52,.58)}
+#partnerRegisterForm{
+  width:100% !important;
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  align-items:start !important;
+}
+#partnerRegisterForm > label{min-width:0 !important}
+#partnerRegisterForm input,
+#partnerRegisterForm select{width:100% !important;box-sizing:border-box !important}
+#partnerRegisterForm > p,
+#partnerRegisterForm > button,
+#partnerRegisterForm .otp-row{grid-column:1/-1 !important}
+@media(max-width:899px){
+  #partnerRegisterDialog{
+    width:100vw !important;max-width:100vw !important;min-width:0 !important;
+    height:100dvh !important;max-height:100dvh !important;
+    margin:0 !important;padding:20px 16px !important;border-radius:0 !important;
+  }
+  #partnerRegisterForm{grid-template-columns:1fr !important}
+}
+
+
+/* PVC dialogs use clear back navigation instead of an X close icon */
+.pvc-dialog .pvc-back-button{
+  display:inline-flex;align-items:center;justify-content:center;
+  float:none;width:auto;min-height:40px;padding:9px 16px;
+  margin:0 0 16px;border:1px solid #d4e0ec;border-radius:9px;
+  background:#edf3f9;color:#17456f;font-size:13px;font-weight:750;
+  cursor:pointer;
+}
+.pvc-dialog .pvc-back-button:hover{background:#e1edf8}

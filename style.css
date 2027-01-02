@@ -485,3 +485,14 @@ body:has(#servicesPanel:not([hidden])) #dashboardSupport{display:none!important}
  #partnerRegisterForm{grid-template-columns:minmax(0,1fr);gap:12px}
  #partnerRegisterForm .otp-row{grid-column:1/-1;display:grid;grid-template-columns:1fr;gap:9px}
 }
+
+/* Service request address dropdowns: keep District, City/Mandal and Post Office identical in size. */
+#applyDialog #applyForm>label:has(select[name="customerState"]),
+#applyDialog #applyForm>label:has(select[name="customerDistrict"]),
+#applyDialog #applyForm>label:has(select[name="customerCity"]),
+#applyDialog #applyForm>label:has(select[name="customerPostOffice"]){min-width:0;width:100%;}
+#applyDialog #applyForm select[name="customerState"],
+#applyDialog #applyForm select[name="customerDistrict"],
+#applyDialog #applyForm select[name="customerCity"],
+#applyDialog #applyForm select[name="customerPostOffice"]{display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;height:44px;min-height:44px;padding:10px 12px;font-size:14px;line-height:1.25;border-radius:9px;}
+@media(max-width:700px){#applyDialog #applyForm select[name="customerState"],#applyDialog #applyForm select[name="customerDistrict"],#applyDialog #applyForm select[name="customerCity"],#applyDialog #applyForm select[name="customerPostOffice"]{height:44px;min-height:44px;font-size:16px;}}

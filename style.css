@@ -496,3 +496,53 @@ body:has(#servicesPanel:not([hidden])) #dashboardSupport{display:none!important}
 #applyDialog #applyForm select[name="customerCity"],
 #applyDialog #applyForm select[name="customerPostOffice"]{display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;height:44px;min-height:44px;padding:10px 12px;font-size:14px;line-height:1.25;border-radius:9px;}
 @media(max-width:700px){#applyDialog #applyForm select[name="customerState"],#applyDialog #applyForm select[name="customerDistrict"],#applyDialog #applyForm select[name="customerCity"],#applyDialog #applyForm select[name="customerPostOffice"]{height:44px;min-height:44px;font-size:16px;}}
+
+
+/* Final City / Mandal dropdown sizing: match Post Office control exactly across service forms. */
+#applyDialog #applyForm select[name="customerCity"],
+#applyDialog #applyForm select[name="customerPostOffice"] {
+  display: block !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  max-height: 44px !important;
+  padding: 0 12px !important;
+  font-size: 14px !important;
+  line-height: 1.25 !important;
+  border-radius: 9px !important;
+}
+@media (max-width: 700px) {
+  #applyDialog #applyForm select[name="customerCity"],
+  #applyDialog #applyForm select[name="customerPostOffice"] {
+    height: 44px !important;
+    min-height: 44px !important;
+    max-height: 44px !important;
+    font-size: 16px !important;
+  }
+}
+
+
+/* City / Mandal field alignment: same label/control stack and dimensions as Post Office. */
+#applyDialog #applyForm>label:has(select[name="customerCity"]),
+#applyDialog #applyForm>label:has(select[name="customerPostOffice"]) {
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:stretch !important;
+  justify-content:flex-start !important;
+  gap:8px !important;
+  min-width:0 !important;
+  width:100% !important;
+}
+#applyDialog #applyForm>label:has(select[name="customerCity"]) select,
+#applyDialog #applyForm>label:has(select[name="customerPostOffice"]) select {
+  margin:0 !important;
+  align-self:stretch !important;
+  width:100% !important;
+  height:44px !important;
+  min-height:44px !important;
+  max-height:44px !important;
+  box-sizing:border-box !important;
+}

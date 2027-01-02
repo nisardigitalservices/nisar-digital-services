@@ -111,6 +111,43 @@
     const city=makeSelect(cityOld,form,cfg.cityName||'city',cfg.cityId||'ndsCityMandal','City / Mandal');
     const post=makeSelect(postOld,form,cfg.postName||'postOffice',cfg.postId||'ndsPostOffice','Post Office');
     const village=makeSelect(villageOld,form,cfg.villageName||'village',cfg.villageId||'ndsVillage','Village');
+    // Manual Post Office fallback for every form using this shared geo module.
+    // A typed office becomes the selected value, so existing form submission fields remain compatible.
+    const manualPostId=(cfg.postId||'ndsPostOffice')+'Manual';
+    let manualPost=form.querySelector('#'+manualPostId);
+    let manualPostWrap=form.querySelector('#'+manualPostId+'Wrap');
+    if(!manualPostWrap){
+      manualPostWrap=document.createElement('div'); manualPostWrap.id=manualPostId+'Wrap';
+      manualPostWrap.className='nds-manual-postoffice-label';
+      manualPostWrap.style.display='block'; manualPostWrap.style.width='100%'; manualPostWrap.style.marginTop='8px';
+    }
+    let manualPostCaption=manualPostWrap.querySelector('span');
+    if(!manualPostCaption){ manualPostCaption=document.createElement('span'); manualPostCaption.textContent='Post Office not listed? Type it manually'; manualPostCaption.style.display='block'; manualPostWrap.append(manualPostCaption); }
+    if(!manualPost){
+      manualPost=document.createElement('input'); manualPost.type='text'; manualPost.id=manualPostId;
+      manualPost.name=(cfg.postName||'postOffice')+'Manual'; manualPost.maxLength=120;
+      manualPost.autocomplete='off'; manualPost.placeholder='Enter Post Office name manually';
+      manualPost.setAttribute('aria-label','Enter Post Office name manually');
+    }
+    manualPost.style.display='block'; manualPost.style.width='100%'; manualPost.style.boxSizing='border-box';
+    manualPost.style.minHeight='42px'; manualPost.style.marginTop='6px';
+    if(manualPost.parentNode!==manualPostWrap) manualPostWrap.append(manualPost);
+    const postLabel=post.closest('label');
+    if(postLabel){ if(manualPostWrap.parentNode!==postLabel) postLabel.append(manualPostWrap); }
+    else if(post.parentNode && manualPostWrap.parentNode!==post.parentNode) post.insertAdjacentElement('afterend',manualPostWrap);
+    const syncManualPost=()=>{
+      const typed=String(manualPost.value||'').trim().replace(/\s+/g,' ');
+      if(!typed){ manualPost.required=false; post.required=true; return; }
+      let option=[...post.options].find(o=>norm(o.value)===norm(typed));
+      if(!option){ option=new Option(typed,typed); option.dataset.manual='true'; post.add(option); }
+      post.value=option.value; post.disabled=false; post.required=false; manualPost.required=true;
+    };
+    manualPost.addEventListener('input',syncManualPost);
+    manualPost.addEventListener('change',syncManualPost);
+    manualPost.addEventListener('blur',syncManualPost);
+    post.addEventListener('change',()=>{ if(!post.selectedOptions[0]?.dataset.manual){ manualPost.value=''; manualPost.required=false; post.required=true; } });
+    form.addEventListener('submit',()=>{ if(manualPost.value.trim()) syncManualPost(); },true);
+    form.addEventListener('click',e=>{ if(e.target && e.target.matches('button[type="submit"],input[type="submit"]') && manualPost.value.trim()) syncManualPost(); },true);
     // Manual village entry fallback. Keep it INSIDE the Village field label so
     // it moves with Village when the location controls are reordered in the grid.
     const manualVillageId=(cfg.villageId||'ndsVillage')+'Manual';
@@ -701,7 +738,7 @@
       village.disabled=false;
     }
     city.addEventListener('change',async e=>{
-      e.stopImmediatePropagation(); clear(3);
+      e.stopImmediatePropagation(); manualPost.value=''; manualPost.required=false; post.required=true; clear(3);
       if(!city.value)return;
       await loadPostOffices();
     },true);
